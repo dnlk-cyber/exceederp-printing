@@ -44,6 +44,7 @@
                     .OptionLabel(Resources.Select)
                     .DataTextField("Name")
                     .DataValueField("GLPeriodId")
+                    .Filter("contains")
                     .BindTo((IEnumerable)ViewData["PeriodList"])
                     .ValuePrimitive(true))
             </div>
