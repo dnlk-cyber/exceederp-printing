@@ -18,49 +18,14 @@
             <div>
 
                 @(Html.Kendo().DropDownListFor(model => model.EmployeeId)
-                                                        //  .Name("EmployeeId")
-                                                        .DataValueField("PersonId")
-                                  .DataTextField("FullName")
-                                     .OptionLabel("Select Employee..")
-                                      .Filter("contains")
-                                      .MinLength(2)
-
-                                      .HtmlAttributes(new { style = "width:260px" })
-                                      //new
-                                      .DataSource(source =>
-                                      {
-                                        //source.Read(read => read.Action("GetAllEmployeesForPlacement", "HRMDataProvider").Data("sendForgery"));
-                                        source.Read(read => read.Action("GetAllEmployeesForPayrollInput", "PayrollDataProvider", new { area = "HRM" }).Data("sendForgery").Data("filterEmployees"))
-                                         .ServerFiltering(true);
-                                      })
-                                        .ValuePrimitive(true)
-                          //end new
-                          //  .Virtual(v => v.ValueMapper("valueMapper").ItemHeight(26))
-                          //.DataSource(source =>
-                          //{
-                          //    source.Custom()
-                          //          .ServerFiltering(true)
-                          //          .ServerPaging(true)
-                          //          .Type("aspnetmvc-ajax")
-                          //          .Transport(transport => transport.Read(r => r.Action("GetEmployees", "Loan").Data("sendForgery")))
-                          //          .Schema(schema =>
-                          //          {
-                          //              schema.Data("Data")
-                          //                    .Total("Total");
-                          //          });
-                          //})
-
-                          //                   .ValuePrimitive(true)
-
-
-                          //                                          .Height(400)
-                          //                                                  .HeaderTemplate("<div class=\"dropdown-header k-widget k-header\">" +
-                          //                                "<span>Photo</span>" +
-                          //                                "<span>Full Name</span>" +
-                          //                            "</div>")
-                          //                                    .Template(@"<div class='Employee-photo' style='background-image: url(" + Url.Content("~/Content/Images/") + "#:data.PersonId#-Photo/" + "#:data.PersonId#.jpg" + ");'></div>" +
-                          //                                    "<div class='Employee-name'>#:FullName#</div>")
-                )
+                    .DataValueField("PersonId")
+                    .DataTextField("FullName")
+                    .BindTo((IEnumerable)ViewData["EmployeeList"])
+                    .OptionLabel("Select Employee..")
+                    .Filter("contains")
+                    .MinLength(2)
+                    .HtmlAttributes(new { style = "width:260px" })
+                    .ValuePrimitive(true))
 
 
 
@@ -76,16 +41,11 @@
             <div>
 
                 @(Html.Kendo().DropDownListFor(model => model.GLPeriodId)
-                  .AutoBind(false)
-                  .OptionLabel(Resources.Select)
-                          .DataTextField("Name")
-                                  .DataValueField("GLPeriodId")
-                                   .ValuePrimitive(true)
-                                       .DataSource(dataSource =>
-                                          {
-                                              dataSource.Read(read => read.Action("GetPeriod", "HRMDataProvider", new { area = "HRM" }).Data("sendForgery"))
-                                                                    .ServerFiltering(false);
-                                          }))
+                    .OptionLabel(Resources.Select)
+                    .DataTextField("Name")
+                    .DataValueField("GLPeriodId")
+                    .BindTo((IEnumerable)ViewData["PeriodList"])
+                    .ValuePrimitive(true))
             </div>
         </div>
     </div>

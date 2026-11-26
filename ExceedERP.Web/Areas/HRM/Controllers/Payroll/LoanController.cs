@@ -28,14 +28,9 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Payroll
         public ActionResult Index()
         {
             var periodList = db.PayrollPeriods.Where(x => x.Status == FiscalYearStatus.Open || x.Status == FiscalYearStatus.Close);
-            var lists = from p in periodList
-                        join g in db.GLPeriods
-                            on p.Name equals g.Name
-                        select (new
-                        {
-                            g
-                        });
-            ViewData["PeriodList"] = lists.Select(x => x.g).ToList(); ;
+            ViewData["PeriodList"] = (from p in periodList
+                                      join g in db.GLPeriods on p.Name equals g.Name
+                                      select new { g.GLPeriodId, g.Name }).ToList();
            var list = inputs.GetPayrollPlacmentEmployees(User.Identity.Name);
             ViewData["EmployeeList"] = list.Where(x => x.IsActive);
             mybraches = UserInformationHelper.GetUserBranchs(User.Identity.Name);
@@ -304,7 +299,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Payroll
                             db.Entry(entity).State = EntityState.Modified;
                             db.SaveChanges();
                         #region operation log
-                        UserHelper.OperationLog(Request.UserHostAddress, "payroll loan", "Success", User.Identity.Name, $"updated loan  {entity.Description} for employee {entity.Employee.EmployeeCode} amount {entity.LoanAmount} monthly amount {entity.MonthlyAmount} months {entity.Months} balance {entity.Balance} period {entity.GLPeriodId} active {entity.IsActive}", Modules.Payroll);
+                        UserHelper.OperationLog(Request.UserHostAddress, "payroll loan", "Success", User.Identity.Name, $"updated loan  {entity.Description} for employee {entity.EmployeeId} amount {entity.LoanAmount} monthly amount {entity.MonthlyAmount} months {entity.Months} balance {entity.Balance} period {entity.GLPeriodId} active {entity.IsActive}", Modules.Payroll);
                         #endregion
 
                     }
