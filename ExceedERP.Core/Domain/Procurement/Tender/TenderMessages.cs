@@ -1,6 +1,7 @@
 ﻿
 using System;
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace ExceedERP.Core.Domain.Procurement.Tender
 {
@@ -16,10 +17,16 @@ namespace ExceedERP.Core.Domain.Procurement.Tender
        public int TenderMessagesId { get; set; }
        [Display(Name = "Department")]
        public string ReceiverDepartment { get; set;  }
+       [NotMapped]
+       [Display(Name = "Department")]
+       public string DepartmentName { get; set; }
        [Display(Name = "From")]
        public string Sender { get; set;  }
        [Display(Name = "To")]
        public string Receiver { get; set; }
+       [NotMapped]
+       [Display(Name = "To")]
+       public string ReceiverName { get; set; }
        public string Message { get; set;  }
        [Display(Name = "Document")]
        public string FileName { get; set;  }
