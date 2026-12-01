@@ -106,23 +106,16 @@ namespace ExceedERP.Reporting.HRM.HRM.HRMObjectDataSource
                                 }
                             }
 
-                            recruitment.Total = recruitment.TheoryExam + recruitment.PracticalExam + recruitment.Interview + recruitment.OtherResult;
+                            recruitment.Total = applicantExams.Sum(x => x.CurrentResult);
 
                             var passMark = db.RecruitmentApplicantPassSettings.FirstOrDefault(x => x.VacancyId == vacId);
 
                             if (passMark != null)
                             {
-                                var pass = (passMark.PassScore * Convert.ToDouble(totalSetting)) / passMark.TotalValue;
-                                if (recruitment.Total >= Convert.ToDecimal(pass))
-                                {
-                                   // recruitment.RecruitmentResult = "አልፈዋል";
-                                    recruitment.RecruitmentResult = "Passed";
-                                }
-                                else
-                                {
-                                   // recruitment.RecruitmentResult = "አላለፉም";
-                                    recruitment.RecruitmentResult = "Fail";
-                                }
+                                var passed = passMark.MeetsPassScore(recruitment.Total, totalSetting);
+                                recruitment.RecruitmentResult = passed.HasValue
+                                    ? (passed.Value ? "Passed" : "Fail")
+                                    : "Check Pass Setting";
 
                                 summaries.Add(recruitment);
                             }

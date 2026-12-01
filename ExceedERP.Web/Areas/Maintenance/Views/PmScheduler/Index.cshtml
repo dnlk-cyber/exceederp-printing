@@ -88,6 +88,12 @@
                     .SelectedIndex(0)
                     .Items(items =>
                     {
+                        items.Add().Text("Maintenance History")
+                        .Content(
+                        @<text>
+                            <small class="text-muted">Maintenance requests raised for this fleet between the Last PM Date and Next PM Date.</small>
+                            @HistoryGrid()
+                        </text>);
                         items.Add().Text("Link to SOP")
                         .Content(
                         @<text>
@@ -97,6 +103,138 @@
                             }).ToClientTemplate())
 
 </script>
+@helper HistoryGrid()
+{
+    @(Html.Kendo().Grid<PmHistoryRequestVm>()
+        .Name("PmHistory_#=PmSchedulerId#")
+        .Columns(columns =>
+        {
+            columns.Bound(c => c.RequestNo).Title("Request No").Width(90);
+            columns.Bound(c => c.RequestDate).Title("Request Date").Format("{0:yyyy-MM-dd}").Width(110);
+            columns.Bound(c => c.IsPM).Title("PM").Width(60).ClientTemplate("\\#= IsPM ? 'Yes' : 'No' \\#");
+            columns.Bound(c => c.MaintenanceCenter).Title("Maintenance Center").Width(150);
+            columns.Bound(c => c.Causes).Title("Causes / Reason").Width(250);
+            columns.Bound(c => c.OperatorName).Title("Operator").Width(120);
+            columns.Bound(c => c.Odometer).Title("Km/Hr").Format("{0:n0}").Width(90);
+            columns.Bound(c => c.JobOrderNum).Title("Job Order No").Width(100);
+            columns.Bound(c => c.DateIssued).Title("Job Issued").Format("{0:yyyy-MM-dd}").Width(110);
+            columns.Bound(c => c.DateCompleted).Title("Job Completed").Format("{0:yyyy-MM-dd}").Width(110);
+            columns.Bound(c => c.JobOrderStatus).Title("Job Order Status").Width(110);
+            columns.Bound(c => c.DeliveredDate).Title("Delivered").Format("{0:yyyy-MM-dd}").Width(110);
+            columns.Bound(c => c.Status).Title("Request Status").Width(120);
+        })
+        .Scrollable(s => s.Height(260))
+        .Sortable()
+        .Pageable(p => p.Refresh(true).PageSizes(true).ButtonCount(5))
+        .DataSource(ds => ds
+            .Ajax()
+            .Events(ev => ev.Error("error_handler(\"PmHistory_#=PmSchedulerId#\")")
+                .RequestStart("onRequestStart(\"PmHistory_#=PmSchedulerId#\")")
+                .RequestEnd("onRequestEnd(\"PmHistory_#=PmSchedulerId#\")"))
+            .Model(m => m.Id(p => p.JobRequestId))
+            .Read(r => r.Action("PmHistory_Read", "PmScheduler", new { id = "#=PmSchedulerId#", area = "Maintenance" }).Data("sendForgery"))
+            .PageSize(10))
+        .ClientDetailTemplateId("PmHistoryDetail")
+        .ToClientTemplate())
+}
+<script type="text/kendo-tmpl" id="PmHistoryDetail">
+    @(Html.Kendo().TabStrip()
+        .Name("PmHistoryStrip_#=JobRequestId#")
+        .SelectedIndex(0)
+        .Items(items =>
+        {
+            items.Add().Text("Service Centers").Content(@<text>@ServiceCenterGrid()</text>);
+            items.Add().Text("Spare Parts Requested").Content(@<text>@RequestedPartsGrid()</text>);
+            items.Add().Text("Spare Parts Issued").Content(@<text>@IssuedPartsGrid()</text>);
+        }).ToClientTemplate())
+</script>
+@helper ServiceCenterGrid()
+{
+    @(Html.Kendo().Grid<PmHistoryServiceCenterVm>()
+        .Name("PmSc_#=JobRequestId#")
+        .Columns(columns =>
+        {
+            columns.Bound(c => c.ServiceCenter).Title("Service Center").Width(160);
+            columns.Bound(c => c.WorkExecuted).Title("Work Executed").Width(260);
+            columns.Bound(c => c.DateIssued).Title("Assigned").Format("{0:yyyy-MM-dd}").Width(110);
+            columns.Bound(c => c.DateCompleted).Title("Completed").Format("{0:yyyy-MM-dd}").Width(110);
+            columns.Bound(c => c.PercentCompleted).Title("% Done").Width(80);
+            columns.Bound(c => c.Status).Title("Status").Width(150);
+            columns.Bound(c => c.IsExternal).Title("External").Width(80).ClientTemplate("\\#= IsExternal ? 'Yes' : 'No' \\#");
+            columns.Bound(c => c.IsRework).Title("Rework").Width(80).ClientTemplate("\\#= IsRework ? 'Yes' : 'No' \\#");
+        })
+        .Scrollable(s => s.Height(200))
+        .Sortable()
+        .DataSource(ds => ds
+            .Ajax()
+            .Events(ev => ev.Error("error_handler(\"PmSc_#=JobRequestId#\")")
+                .RequestStart("onRequestStart(\"PmSc_#=JobRequestId#\")")
+                .RequestEnd("onRequestEnd(\"PmSc_#=JobRequestId#\")"))
+            .Model(m => m.Id(p => p.ServiceCenterJobId))
+            .Read(r => r.Action("PmHistoryServiceCenters_Read", "PmScheduler", new { jobRequestId = "#=JobRequestId#", area = "Maintenance" }).Data("sendForgery")))
+        .ToClientTemplate())
+}
+@helper RequestedPartsGrid()
+{
+    @(Html.Kendo().Grid<PmHistoryRequestedPartVm>()
+        .Name("PmReq_#=JobRequestId#")
+        .Columns(columns =>
+        {
+            columns.Bound(c => c.ServiceCenter).Title("Service Center").Width(150);
+            columns.Bound(c => c.StoreRequisitionID).Title("Requisition No").Width(100);
+            columns.Bound(c => c.Reference).Title("Reference").Width(110);
+            columns.Bound(c => c.RequestDate).Title("Request Date").Format("{0:yyyy-MM-dd}").Width(110);
+            columns.Bound(c => c.ItemCategory).Title("Category").Width(130);
+            columns.Bound(c => c.ItemCode).Title("Item Code").Width(110);
+            columns.Bound(c => c.ItemName).Title("Spare Part").Width(220);
+            columns.Bound(c => c.UoM).Title("UoM").Width(70);
+            columns.Bound(c => c.RequestedQuantity).Title("Requested Qty").Format("{0:n2}").Width(110);
+            columns.Bound(c => c.ApprovedQuantity).Title("Approved Qty").Format("{0:n2}").Width(110);
+            columns.Bound(c => c.Status).Title("Status").Width(120);
+            columns.Bound(c => c.IsFullfilled).Title("Fulfilled").Width(80).ClientTemplate("\\#= IsFullfilled ? 'Yes' : 'No' \\#");
+        })
+        .Scrollable(s => s.Height(200))
+        .Sortable()
+        .DataSource(ds => ds
+            .Ajax()
+            .Events(ev => ev.Error("error_handler(\"PmReq_#=JobRequestId#\")")
+                .RequestStart("onRequestStart(\"PmReq_#=JobRequestId#\")")
+                .RequestEnd("onRequestEnd(\"PmReq_#=JobRequestId#\")"))
+            .Model(m => m.Id(p => p.StoreRequisitionItemID))
+            .Read(r => r.Action("PmHistoryRequested_Read", "PmScheduler", new { jobRequestId = "#=JobRequestId#", area = "Maintenance" }).Data("sendForgery")))
+        .ToClientTemplate())
+}
+@helper IssuedPartsGrid()
+{
+    @(Html.Kendo().Grid<PmHistoryIssuedPartVm>()
+        .Name("PmIss_#=JobRequestId#")
+        .Columns(columns =>
+        {
+            columns.Bound(c => c.ServiceCenter).Title("Service Center").Width(150);
+            columns.Bound(c => c.StoreRequisitionID).Title("Requisition No").Width(100);
+            columns.Bound(c => c.IssueID).Title("Issue No").Width(90);
+            columns.Bound(c => c.IssueDate).Title("Issue Date").Format("{0:yyyy-MM-dd}").Width(110);
+            columns.Bound(c => c.StoreCode).Title("Store").Width(100);
+            columns.Bound(c => c.ItemCategory).Title("Category").Width(130);
+            columns.Bound(c => c.ItemCode).Title("Item Code").Width(110);
+            columns.Bound(c => c.ItemName).Title("Spare Part").Width(220);
+            columns.Bound(c => c.UoM).Title("UoM").Width(70);
+            columns.Bound(c => c.IssuedQuantity).Title("Issued Qty").Format("{0:n2}").Width(100);
+            columns.Bound(c => c.UnitPrice).Title("Unit Price").Format("{0:n2}").Width(100);
+            columns.Bound(c => c.Total).Title("Total").Format("{0:n2}").Width(110);
+            columns.Bound(c => c.Status).Title("Status").Width(120);
+        })
+        .Scrollable(s => s.Height(200))
+        .Sortable()
+        .DataSource(ds => ds
+            .Ajax()
+            .Events(ev => ev.Error("error_handler(\"PmIss_#=JobRequestId#\")")
+                .RequestStart("onRequestStart(\"PmIss_#=JobRequestId#\")")
+                .RequestEnd("onRequestEnd(\"PmIss_#=JobRequestId#\")"))
+            .Model(m => m.Id(p => p.IssueItemID))
+            .Read(r => r.Action("PmHistoryIssued_Read", "PmScheduler", new { jobRequestId = "#=JobRequestId#", area = "Maintenance" }).Data("sendForgery")))
+        .ToClientTemplate())
+}
 @helper FileUpload()
 {
     <text>

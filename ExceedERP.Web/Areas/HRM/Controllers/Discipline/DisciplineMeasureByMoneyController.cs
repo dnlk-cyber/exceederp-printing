@@ -702,6 +702,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Discipline
             return Json(new[] { disciplineMeasuerByMoney }.ToDataSourceResult(request, ModelState));
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public JsonResult SendToFixedContribution(int id)
         {
             var disciplineMeasuerByMoney = db.DisciplineMeasuerByMoney.Find(id);

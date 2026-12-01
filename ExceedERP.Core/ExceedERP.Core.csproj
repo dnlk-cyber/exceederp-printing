@@ -1207,6 +1207,7 @@
     <Compile Include="Domain\Maintenance\ExternalComponent.cs" />
     <Compile Include="Domain\Maintenance\ExternalComponentDetail.cs" />
     <Compile Include="Domain\Maintenance\ExternalCrew.cs" />
+    <Compile Include="Domain\Maintenance\ExternalCustomerVehicleRegistration.cs" />
     <Compile Include="Domain\Maintenance\ExternalMaintenancePaymentRequest.cs" />
     <Compile Include="Domain\Maintenance\ExternalMaterial.cs" />
     <Compile Include="Domain\Maintenance\ExternalPaymentRequestJob.cs" />
@@ -1243,6 +1244,7 @@
     <Compile Include="Domain\Maintenance\OutsourceMaintenanceApproval.cs" />
     <Compile Include="Domain\Maintenance\PeriodicEquipmentInspection.cs" />
     <Compile Include="Domain\Maintenance\Planner.cs" />
+    <Compile Include="Domain\Maintenance\PmHistoryViewModels.cs" />
     <Compile Include="Domain\Maintenance\PMSchedule.cs" />
     <Compile Include="Domain\Maintenance\PMScheduleDetail.cs" />
     <Compile Include="Domain\Maintenance\PmSetting.cs" />

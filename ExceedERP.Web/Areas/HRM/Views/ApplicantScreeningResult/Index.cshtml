@@ -525,7 +525,7 @@
 
     function updateApplicantScreeningRow(row, applicant) {
         var passed = applicant.PassOrFail === "Pass";
-        row.find(".k-grid-pass").toggle(passed && !applicant.IsProfileGenerated);
+        row.find(".k-grid-pass").toggle(passed && applicant.CanGenerateProfile && !applicant.IsProfileGenerated);
         row.css("background-color", passed ? "lightGreen" : applicant.PassOrFail === "Fail" ? "gray" : "");
     }
 

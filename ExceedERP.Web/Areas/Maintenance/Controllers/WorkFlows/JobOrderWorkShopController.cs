@@ -204,7 +204,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                 var req = db.JobRequest.FirstOrDefault(r => r.Num == job.Referance);
                 if (req != null)
                 {
-                    job.IsExternal = req.Source == JobRequestSource.ExternalVehicle ? true : false;
+                    job.IsExternal = req.Source == JobRequestSource.ExternalVehicle_Or_Machine ? true : false;
 
                     db.JobOrder.Attach(job);
                     db.Entry(job).State = System.Data.Entity.EntityState.Modified;

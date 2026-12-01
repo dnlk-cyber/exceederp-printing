@@ -49,6 +49,7 @@
             .Refresh(true)
             .PageSizes(true)
             .ButtonCount(5))
+             .Pageable()
             .DataSource(dataSource => dataSource
             .Ajax()
             .Events(ev => ev.Error("error_handler(\"grid\")")
@@ -980,18 +981,6 @@ alert(result);
     }
     //function partDataBound(e) {
     function partDataBound() {
-    //var grid = e.sender;
-    //var detailRow = grid.element.closest(".k-detail-row");
-    //var masterRow = detailRow.prev();
-    //    var parentGrid = $("#grid").data("kendoGrid");
-    //    alert(parentDataItem.IsOnlineApproved);
-    //var parentDataItem = parentGrid.dataItem(masterRow);
-    //    if (parentDataItem.IsOnlineApproved) {
-    //        alert(parentDataItem.IsOnlineApproved);
-    //    grid.wrapper.find(".k-grid-Save-changes").hide();
-    //    // optional
-    //    grid.options.editable = false;
-    //}
         var grid = this;
         if (isMasterSendForApproval==true) {
             //alert(isMasterSendForApproval);

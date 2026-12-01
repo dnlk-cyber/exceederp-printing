@@ -20,14 +20,14 @@
                           .DataValueField("BranchId")
                           .DataSource(dataSource =>
                           {
-                              // dataSource.Read(read => read.Action("GetDepartmentOfHeads", "HRMDataProvider", new { area = "HRM" }))
-                              dataSource.Read(read => read.Action("GetBranchFromRecruitmentPlan", "HRMDataProvider"))
+                              dataSource.Read(read => read.Action("GetRequestBranches", "RecruitmentRequest"))
                                   .ServerFiltering(false);
                           })
                           .ValuePrimitive(true)
+                          .Events(e => e.Change("GetNoOfShouldbe"))
 
                           )
-                    @Html.ValidationMessageFor(model => model.OrgStructureId, "", new { @class = "text-danger" })
+                    @Html.ValidationMessageFor(model => model.BranchId, "", new { @class = "text-danger" })
                 </div>
             </div>
         

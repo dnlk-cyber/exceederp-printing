@@ -734,42 +734,20 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
             });
             return Json(customers, JsonRequestBehavior.AllowGet);
         }
- 
-        //public JsonResult GetPlateNos(JobRequestSource source, string text)
-        //{
-        //    if(source == JobRequestSource.ExternalVehicle)
-        //    {
-
-        //        var equipmentInformation = db.EquipmentInformation.Where(x => x.LicensePlate != null).AsQueryable();
-        //        if (!string.IsNullOrWhiteSpace(text))
-        //        {
-        //            equipmentInformation = equipmentInformation.Where(x => x.LicensePlate.ToLower().Contains(text.ToLower())).AsQueryable();
-        //        }
-        //        var licensePlates = equipmentInformation.ToList().Select(s => new
-        //        {
-        //            Name = s?.LicensePlate,
-        //            PlateNumber = s?.LicensePlate
-        //        }).ToList();
-        //        return Json(licensePlates, JsonRequestBehavior.AllowGet);
-        //    }
-
-        //    var fleets = db.Fleets.AsQueryable();
-        //    if (!string.IsNullOrWhiteSpace(text))
-        //    {
-        //        fleets = fleets.Where(x => x.PlateNumber.ToLower().Contains(text.ToLower()) || x.SerialNo.ToLower().Contains(text.ToLower())).AsQueryable();
-        //    }
-            
-        //    var plates = fleets.ToList().Select(s => new
-        //    {
-        //        //Name = s?.PlateNumber + "-" + db.EquipmentName.FirstOrDefault(x => x.EquipmentNameID == s.EquipmentNameID)?.Name ?? s?.SerialNo + "-" + db.EquipmentName.FirstOrDefault(x => x.EquipmentNameID == s.EquipmentNameID)?.Name,
-        //        Name = s.PlateNumber + "-" + s.SerialNo,
-        //        PlateNumber = s.PlateNumber == "Not Assigned" || string.IsNullOrWhiteSpace(s.PlateNumber)? s.SerialNo : s.PlateNumber /*s?.PlateNumber ?? s?.SerialNo*/
-        //    }).ToList();
-        //    return Json(plates,JsonRequestBehavior.AllowGet);
-        //}
+        public JsonResult GetDepartments()
+        {
+            return Json(db.MainCompanyStructures.OrderBy(x => x.Name)
+                .Select(x => new { x.OrgStructureId, x.Name }).ToList(), JsonRequestBehavior.AllowGet);
+        }
+        public JsonResult GetDivisions(int id)
+        {
+            return Json(db.MainCompanyStructures.Where(x => x.Parent==id).OrderBy(x => x.Name)
+                .Select(x => new { x.OrgStructureId, x.Name }).ToList(), JsonRequestBehavior.AllowGet);
+        }
+        
         public JsonResult GetPlateNos(JobRequestSource source, int? customerId)
         {
-            if(source == JobRequestSource.ExternalVehicle)
+            if(source == JobRequestSource.ExternalVehicle_Or_Machine)
             {
 
                 var equipmentInformation = db.EquipmentInformation.Where(x => x.LicensePlate != null).AsQueryable();
@@ -795,11 +773,11 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
         }
         public JsonResult GetPlateNoss(JobRequestSource source, string text)
         {
-            if(source == JobRequestSource.ExternalVehicle)
+            if(source == JobRequestSource.ExternalVehicle_Or_Machine)
             {
 
                 var equipmentInformation = db.EquipmentInformation.Where(x => x.LicensePlate != null).AsQueryable();
-                if (!string.IsNullOrEmpty(text))
+                if (!string.IsNullOrWhiteSpace(text))
                     equipmentInformation = equipmentInformation.Where(x => x.LicensePlate.Contains(text));
                 var licensePlates = equipmentInformation.ToList().Select(s => new
                 {
@@ -811,24 +789,38 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
 
             var fleets = db.Fleets.AsQueryable();
 
-            if (!string.IsNullOrEmpty(text))
-                fleets = fleets.Where(x => x.PlateNumber.Contains(text)||x.SerialNo.Contains(text)||x.Model.Contains(text));
-            if (source == JobRequestSource.ExternalCustomer)
-            {
-                var platess = fleets.Where(x=>x.IsExternalCustomer==true).ToList().Select(s => new
+            if (!string.IsNullOrWhiteSpace(text))
+                //fleets = fleets.Where(x => x.PlateNumber.Contains(text)||x.SerialNo.Contains(text)||x.Model.Contains(text));
+                fleets = fleets.Where(x => (x.PlateNumber != null && x.PlateNumber.Contains(text)) ||
+                                                                    (x.SerialNo != null && x.SerialNo.Contains(text))||
+                                                                    (x.ChasisNumber != null && x.ChasisNumber.Contains(text)) ||
+                                                                    (x.UnitNum != null && x.UnitNum.Contains(text)));
+
+            //if (source == JobRequestSource.ExternalCustomer)
+            //{
+            //    var platess = db.ExternalCustomerVehicleRegistration.ToList().Select(s => new
+            //    {
+            //        //Name = s?.PlateNumber + "-" + db.EquipmentName.FirstOrDefault(x => x.EquipmentNameID == s.EquipmentNameID)?.Name ?? s?.SerialNo + "-" + db.EquipmentName.FirstOrDefault(x => x.EquipmentNameID == s.EquipmentNameID)?.Name,
+            //        Name = s.PlateNumber + "-" + s.SerialNo,
+            //        PlateNumber = s.PlateNumber == "Not Assigned" || string.IsNullOrWhiteSpace(s.PlateNumber) ? s.SerialNo : s.PlateNumber /*s?.PlateNumber ?? s?.SerialNo*/
+            //    }).ToList();
+            //    return Json(platess, JsonRequestBehavior.AllowGet);
+            //}
+            var plates = fleets
+                .Where(x => x.IsExternalCustomer == false).ToList()
+                .Select(s => new
                 {
-                    //Name = s?.PlateNumber + "-" + db.EquipmentName.FirstOrDefault(x => x.EquipmentNameID == s.EquipmentNameID)?.Name ?? s?.SerialNo + "-" + db.EquipmentName.FirstOrDefault(x => x.EquipmentNameID == s.EquipmentNameID)?.Name,
-                    Name = s.PlateNumber + "-" + s.SerialNo,
-                    PlateNumber = s.PlateNumber == "Not Assigned" || string.IsNullOrWhiteSpace(s.PlateNumber) ? s.SerialNo : s.PlateNumber /*s?.PlateNumber ?? s?.SerialNo*/
-                }).ToList();
-                return Json(platess, JsonRequestBehavior.AllowGet);
-            }
-                var plates = fleets.Where(x=>x.IsExternalCustomer==false).ToList().Select(s => new
-            {
-                //Name = s?.PlateNumber + "-" + db.EquipmentName.FirstOrDefault(x => x.EquipmentNameID == s.EquipmentNameID)?.Name ?? s?.SerialNo + "-" + db.EquipmentName.FirstOrDefault(x => x.EquipmentNameID == s.EquipmentNameID)?.Name,
-                Name = s.PlateNumber + "-" + s.SerialNo,
-                PlateNumber = s.PlateNumber == "Not Assigned" || string.IsNullOrWhiteSpace(s.PlateNumber)? s.SerialNo : s.PlateNumber /*s?.PlateNumber ?? s?.SerialNo*/
-            }).ToList();
+                    Name = s.PlateNumber + "-" + s.SerialNo + "-" + s.ChasisNumber + "-" + s.UnitNum,
+
+                    PlateNumber =
+                        !string.IsNullOrWhiteSpace(s.PlateNumber) && s.PlateNumber != "Not Assigned"
+                            ? s.PlateNumber
+                            : !string.IsNullOrWhiteSpace(s.SerialNo)
+                                ? s.SerialNo
+                                : !string.IsNullOrWhiteSpace(s.ChasisNumber)
+                                    ? s.ChasisNumber
+                                    : s.UnitNum
+                });
             return Json(plates,JsonRequestBehavior.AllowGet);
         }
         //Changed to the above for ecwc 
@@ -915,6 +907,54 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                 return Json(platesExternal.Select(x => new { Name = x.LicensePlate }).ToList(), JsonRequestBehavior.AllowGet);
             }
         }
+        //public JsonResult GetEquipmentIdentities(string search)
+        //{
+        //    var equipmentIdentities = db.EquipmentIdentity.ToList();
+        //    if (!string.IsNullOrWhiteSpace(search))
+        //    {
+        //        equipmentIdentities = equipmentIdentities.Where(x => x.EquipmentCategoryName.ToLower().Contains(search)).ToList();
+        //    }
+        //    var equipIdentities = equipmentIdentities.Select(s => new
+        //    {
+        //        Id = s.EquipmentIdentityID,
+        //        Name = s.EquipmentCategoryName
+        //    }).ToList();
+
+        //    return Json(equipIdentities, JsonRequestBehavior.AllowGet);
+        //}
+        public JsonResult GetEquipmentName(Guid equipmentTypeId, string text)
+        {
+            var equipmentNames = db.EquipmentName.Where(x => x.EquipmentTypeId == equipmentTypeId).ToList();
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                equipmentNames = equipmentNames.Where(x => x.Name.ToLower().Contains(text.ToLower())).ToList();
+            }
+            var result = equipmentNames.Select(s => new
+            {
+                Value = s.Name,
+                Text = s.EquipmentNameID
+            });
+
+            return Json(result, JsonRequestBehavior.AllowGet);
+        }
+
+        public JsonResult GetEquipmentType(Guid equipmentIdentityId, string search)
+        {
+            var equipmentTypes = db.EquipmentType.Where(x => x.EquipmentIdentityID == equipmentIdentityId).ToList();
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                equipmentTypes = equipmentTypes.Where(x => x.EquipmentTypeName.ToLower().Contains(search.ToLower())).ToList();
+            }
+            var equipTypes = equipmentTypes.Select(s => new
+            {
+                Value = s.EquipmentTypeID,
+                Text = s.EquipmentTypeName
+            }).ToList();
+
+            return Json(equipTypes, JsonRequestBehavior.AllowGet);
+
+        }
+
         public JsonResult ServiceCrewActiveByService(string Id)
         {
             IServiceCrewService _ServiceCrewService = new ServiceCrewService();

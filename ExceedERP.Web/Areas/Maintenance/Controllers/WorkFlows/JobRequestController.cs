@@ -45,6 +45,8 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
             PopulateViewData();
             //ViewData["EquipmentsList"] = db.EquipmentInformation.Select(e => new { e.EquipmentInformationId, e.LicensePlate, e.DeviceNumber }).ToList();
             ViewData["Customer"] = db.OrganizationCustomers.ToList();
+            var companySetting = db.RequestToInspections.FirstOrDefault();
+            ViewBag.setting = companySetting != null && companySetting.Remark == "MOTI";
             ViewData["MaintenanceCenter"] = CacheData.GetMaintenanceCenterCaches().Select(
         i => new
         {
@@ -89,16 +91,11 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
 
             var items = db.ApSetupItems.ToList();
             ViewData["Items"] = items;
+           ViewData["Department"]=
+               db.MainCompanyStructures
+                    .Select(x => new { Value=x.OrgStructureId, Text=x.Name });
+           
         }
-        //public ActionResult JobRequest_Read([DataSourceRequest] DataSourceRequest request, string JobID)
-        //{
-
-        //    var JobRequest = db.JobRequest.ToList();
-        //    //   System.Runtime.Caching.MemoryCache.Default["AssetList"] = db.AssetRegistrations.ToList();
-        //    var result = JobRequest.ToDataSourceResult(request);
-
-        //    return Json(result);
-        //}
         public ActionResult JobRequest_Read([DataSourceRequest] DataSourceRequest request, string JobID)
         {
 
@@ -125,6 +122,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                 LicensePlate = x.LicensePlate,
                 MaintenanceCenter = x.MaintenanceCenter,
                 MaintenanceCenterId = x.MaintenanceCenterId,
+                DivisionId = x.DivisionId,
                 Model = x.Model,
                 CreateJobOrder = x.CreateJobOrder,
                 ModifiedBy = x.ModifiedBy,
@@ -302,12 +300,12 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
         }
         public ActionResult JobRequest_Create([DataSourceRequest] DataSourceRequest request, JobRequest JobRequest)
         {
-            if (JobRequest.Source == JobRequestSource.CompanyVehicle && JobRequest.RequesterId == 0)
+            if (JobRequest.Source == JobRequestSource.CompanyVehicle_Or_Machine && JobRequest.RequesterId == 0)
             {
                 ModelState.AddModelError(string.Empty, "Please Select Requestor");
                 return Json(new[] { JobRequest }.ToDataSourceResult(request, ModelState));
             }
-            if (JobRequest.Source == JobRequestSource.ExternalVehicle)
+            if (JobRequest.Source == JobRequestSource.ExternalVehicle_Or_Machine)
             {
                 ModelState.Remove("RequesterId");
             }
@@ -352,6 +350,14 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                     ModelState.AddModelError("placement", "Employee has not current placemnt");
                 }
             }
+            //if (JobRequest.Source == JobRequestSource.ExternalCustomer)
+            //{
+            //    var exVehicle = db.ExternalCustomerVehicleRegistration.FirstOrDefault(x => x.PlateNumber == JobRequest.LicensePlate || x.SerialNo == JobRequest.LicensePlate);
+            //     if(exVehicle!=null)
+            //    {
+            //        JobRequest.EquipmentName = db.EquipmentName.FirstOrDefault(x => x.EquipmentNameID == exVehicle.EquipmentNameID)?.Name ?? "";
+            //    }
+            //}
 
             JobRequest.CreatedAtBranchId = UserInformationHelper.GetUserDefaultBranchId(User.Identity.Name);
             //JobRequest.CreatedAtBusinessUnitId = UserInformationHelper.GetUserDefaultBusinessUnitId(User.Identity.Name);
@@ -423,7 +429,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
             //JobRequest.RequestNumber = JobRequest.RequestNumber;
             //JobRequest.OperatorName = fleet.OperatorName;
             //JobRequest.AssetNum = fleet.UnitNum;
-            if (JobRequest.Source == JobRequestSource.CompanyVehicle)
+            if (JobRequest.Source == JobRequestSource.CompanyVehicle_Or_Machine)
             {
                 //var eqt = db.EquipmentInformation.FirstOrDefault(w => w.LicensePlate == JobRequest.LicensePlate);
                 //if (eqt != null)
@@ -781,7 +787,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                     JobOrder.DateCreated = DateTime.Now;
                     JobOrder.LabourCost = 0;
                     JobOrder.SpareCost = 0;
-                    JobOrder.IsExternal = Request.Source == JobRequestSource.ExternalVehicle ? true : false;
+                    JobOrder.IsExternal = Request.Source == JobRequestSource.ExternalVehicle_Or_Machine ? true : false;
                     JobOrder.DateIssued = DateTime.Now;
                     JobOrder.Type = string.Empty;
                     JobOrder.EquipmentNo = PlateNum;
@@ -936,7 +942,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                     DateCreated = DateTime.Now,
                     LabourCost = 0,
                     SpareCost = 0,
-                    IsExternal = request.Source == JobRequestSource.ExternalVehicle,
+                    IsExternal = request.Source == JobRequestSource.ExternalVehicle_Or_Machine,
                     DateIssued = DateTime.Now,
                     Type = string.Empty,
                     EquipmentNo = string.Empty,
@@ -974,11 +980,12 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                 Status = "Failed"
             }, JsonRequestBehavior.AllowGet);
         }
-        public JsonResult EquipmentNameReturn(string plateNo)
+        public JsonResult EquipmentNameReturn(string plateNo,bool isExCustomer)
         {
+            
             var fleet = db.Fleets.FirstOrDefault(x => x.PlateNumber == plateNo || x.SerialNo == plateNo);
             //var equip = db.EquipmentInformation.FirstOrDefault(x => x.LicensePlate == plateNo);
-            if (fleet != null)
+            if (fleet != null && !isExCustomer)
             {
                 var equipmentName = db.EquipmentName.FirstOrDefault(x => x.EquipmentNameID == fleet.EquipmentNameID);
                 var data = new
@@ -987,7 +994,19 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                 };
                 return Json(data, JsonRequestBehavior.AllowGet);
             }
-            
+            else if (isExCustomer)
+            {
+                var exFleet = db.ExternalCustomerVehicleRegistration.FirstOrDefault(x => x.PlateNumber == plateNo || x.SerialNo == plateNo);
+                if (exFleet != null)
+                {
+                    var equipmentName = db.EquipmentName.FirstOrDefault(x => x.EquipmentNameID == exFleet.EquipmentNameID);
+                    var data = new
+                    {
+                        EquipmentName = equipmentName.Name
+                    };
+                    return Json(data, JsonRequestBehavior.AllowGet);
+                }
+            }
             else
             {
                 var equip = db.EquipmentInformation.FirstOrDefault(x => x.LicensePlate == plateNo);
@@ -997,6 +1016,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                 };
                 return Json(data, JsonRequestBehavior.AllowGet);
             }
+            return Json("Not assigned", JsonRequestBehavior.AllowGet);
 
         }
         [AuthorizeRoles(MaintenanceRoles.MaintenanceVoid)]

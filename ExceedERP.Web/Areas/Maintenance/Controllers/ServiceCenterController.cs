@@ -70,7 +70,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
             var selecteditems = items.Select(
                 i => new
                 {
-                    Name = i.ItemCode + "_"+i.PartNo+ "_" + i.Name,
+                    Name = i.Name,
                     ItemCode = i.ItemCode
                 }).ToList();
             ViewData["Items"] = selecteditems;

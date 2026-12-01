@@ -25,6 +25,12 @@ namespace ExceedERP.Core.Domain.Maintenance
         public int GlTaxRateId { get; set; }
         public decimal Total { get; set; }
         public string Invoice { get; set; }
+        public CostCategory CostCategory { get; set; }
         public Guid ServiceCenterJobId { get; set; }
+    }
+    public enum CostCategory
+    {
+        Material,
+        Labour
     }
 }

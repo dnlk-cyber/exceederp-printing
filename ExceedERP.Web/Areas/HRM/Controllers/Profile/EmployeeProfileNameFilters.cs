@@ -44,6 +44,9 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Profile
 
         internal void ApplyColumnFilters(IList<IFilterDescriptor> filters)
         {
+            if (filters == null)
+                return;
+
             for (int index = 0; index < filters.Count; index++)
             {
                 if (filters[index] is CompositeFilterDescriptor group)
@@ -101,9 +104,12 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Profile
             if (string.IsNullOrEmpty(value))
                 return string.Empty;
 
-            // Ignore invisible formatting marks that may be copied along with a name.
-            return string.Concat(value.Where(character => char.GetUnicodeCategory(character) != UnicodeCategory.Format))
-                .Trim().Normalize(NormalizationForm.FormC);
+            // Treat the Ethiopic word separator and pasted whitespace as ordinary spaces.
+            var text = string.Concat(value
+                .Where(character => char.GetUnicodeCategory(character) != UnicodeCategory.Format)
+                .Select(character => character == '\u1361' ? ' ' : character));
+            return string.Join(" ", text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
+                .Normalize(NormalizationForm.FormC);
         }
 
         private static bool ContainsEthiopic(string value)

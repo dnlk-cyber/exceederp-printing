@@ -147,6 +147,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                             IsChangeInDepartment = latestStatus == RequestStatus.DEPARTMENT_APPROVAL,
                             IsPending = latestStatus == RequestStatus.PEND,
                             IsRejected = latestStatus == RequestStatus.REJECT,
+                            IsWaiting = latestStatus == RequestStatus.WAITING_FOR_APPROVAL,
 
                             EmployeeCode = lr.Employee.EmployeeCode,
                             lr.DepartmentOnlineApprovedBy,
@@ -209,7 +210,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
         {
             ModelState.Clear();
             var entity = db.LeaveRequest.Find(leaveRequest.LeaveRequestId);
-            if (entity == null || LeaveRequestEditService.IsLocked(entity))
+            if (entity == null || LeaveRequestEditService.IsLocked(db, entity))
             {
                 ModelState.AddModelError("", "This leave request is unavailable or has already been submitted and cannot be canceled.");
             }

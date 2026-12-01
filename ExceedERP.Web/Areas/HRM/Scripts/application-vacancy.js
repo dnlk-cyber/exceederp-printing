@@ -12,3 +12,17 @@ function applicationWorkUnitParameters() {
     var vacancy = $(".application-vacancy-fields [name='VacancyId']").data("kendoDropDownList");
     return { VacancyId: vacancy ? vacancy.value() : null };
 }
+
+function selectOnlyApplicationWorkUnit(e) {
+    var dropdown = e.sender;
+    var fields = dropdown.element.closest(".application-vacancy-fields");
+    var vacancy = fields.find("[name='VacancyId']").data("kendoDropDownList");
+    var workUnits = dropdown.dataSource.view();
+    if (!vacancy || workUnits.length !== 1 || String(workUnits[0].VacancyId) !== vacancy.value()) return;
+
+    var workUnitId = String(workUnits[0].OrgStructureId);
+    if (dropdown.value() !== workUnitId) {
+        dropdown.value(workUnitId);
+        dropdown.trigger("change");
+    }
+}

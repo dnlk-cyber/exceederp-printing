@@ -115,11 +115,11 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers.WorkFlows
         public ActionResult Create([DataSourceRequest] DataSourceRequest request, ExternalMaintenancePaymentRequest MaintenanceRequests)
         {
             var fetchMaintenanceCenter = db.MaintenanceCenter.FirstOrDefault(x => x.MaintenanceCenterID == MaintenanceRequests.MaintenanceCenterId);
-            if(fetchMaintenanceCenter!=null)
-            {
-                MaintenanceRequests.BranchId = fetchMaintenanceCenter.BranchId;
-                MaintenanceRequests.BusinessUnitId = fetchMaintenanceCenter.BusinessUnitId;
-            }
+            //if(fetchMaintenanceCenter!=null)
+            //{
+            //    MaintenanceRequests.BranchId = fetchMaintenanceCenter.BranchId;
+            //    MaintenanceRequests.BusinessUnitId = fetchMaintenanceCenter.BusinessUnitId;
+            //}
             int AllCounts = 0;
             var fetchAllPaymentRequests = db.ExternalMaintenancePaymentRequests.ToList() ;
             if (fetchAllPaymentRequests.Any())
@@ -137,6 +137,8 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers.WorkFlows
                     ForwardedFrom=User.Identity.Name,
                     MaintenanceCenterId = MaintenanceRequests.MaintenanceCenterId,
                     CreatedBy = User.Identity.Name,
+                    BranchId =MaintenanceRequests.BranchId,
+                    BusinessUnitId =MaintenanceRequests.BusinessUnitId,
                     DateCreated = DateTime.Now,
                     JobNum = MaintenanceRequests.JobNum,
                     //Description = MaintenanceRequest.Description,
@@ -151,7 +153,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers.WorkFlows
         {
             if (ModelState.IsValid)
             {
-
+                
                 model.ModifiedBy = User.Identity.Name;
                 model.LastModified = DateTime.Today;
                 db.Entry(model).State = EntityState.Modified;
@@ -450,7 +452,6 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers.WorkFlows
             record.IsFinanceApproved = true;
             record.FinanceApprovedBy = User.Identity.Name;
             record.FinanceApprovedTime = DateTime.Now;
-            record.Paid = true;
             db.Entry(record).State = EntityState.Modified;
             db.SaveChanges();
             var formattedData = new
@@ -480,6 +481,80 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers.WorkFlows
 
             return Json(formattedData, JsonRequestBehavior.AllowGet);
         }
+
+        #region Finance validation
+        public ActionResult FinanceValidation_Read([DataSourceRequest] DataSourceRequest request, int id)
+        {
+            var validations = db.ExternalMaintenancePaymentRequestDepValidations
+                .Where(x => x.ExternalMaintenancePaymenntrequestId == id);
+
+            return Json(validations.ToDataSourceResult(request), JsonRequestBehavior.AllowGet);
+        }
+
+        public ActionResult FinanceValidation_Create(int id, [DataSourceRequest] DataSourceRequest request, ExternalMaintenancePaymentRequestDepValidation validation)
+        {
+            var record = db.ExternalMaintenancePaymentRequests.Find(id);
+            if (record == null)
+                ModelState.AddModelError("notfound", "The record is not found.");
+            else
+            {
+                if (record.TotalAmount <= 0)
+                    ModelState.AddModelError("payable", "Net payable should be more than 0.");
+                if (!record.IsOnlineApproved)
+                    ModelState.AddModelError("notapproved", "You cannot manipulate this record, it is not approved by the department.");
+                if (!record.IsFinanceSendForApproval)
+                    ModelState.AddModelError("notsent", "You cannot manipulate this record, it is not sent for finance approval.");
+                if (record.IsFinanceApproved)
+                    ModelState.AddModelError("approved", "You cannot manipulate this record, it is already finance approved.");
+                if (record.IsVoid)
+                    ModelState.AddModelError("void", "You cannot manipulate this record, it is rejected.");
+
+                var hasApproved = db.ExternalMaintenancePaymentRequestDepValidations
+                    .Any(x => x.ExternalMaintenancePaymenntrequestId == id && x.CreatedBy == User.Identity.Name && x.Status == ApprovalStatuses.Approve);
+                if (hasApproved)
+                    ModelState.AddModelError("hasapproved", "You can't approve again. You have already approved.");
+            }
+
+            if (ModelState.IsValid)
+            {
+                if (validation.Status == ApprovalStatuses.Approve)
+                {
+                    record.IsFinalApproval = true;
+                    record.IsFinanceApproved = true;
+                    record.FinanceApprovedBy = User.Identity.Name;
+                    record.FinanceApprovedTime = DateTime.Now;
+                    record.Status = "Finance Approved";
+                }
+                else if (validation.Status == ApprovalStatuses.Reject)
+                {
+                    record.Status = "Rejected";
+                    record.IsBudgetApproved = false;
+                    record.BudgetApprovedBy = User.Identity.Name;
+                    record.BudgetApprovedTime = DateTime.Now;
+                    record.IsVoid = true;
+                }
+                db.Entry(record).State = EntityState.Modified;
+
+                var entity = new ExternalMaintenancePaymentRequestDepValidation
+                {
+                    ExternalMaintenancePaymenntrequestId = id,
+                    Status = validation.Status,
+                    Remark = validation.Remark,
+                    DateCreated = DateTime.Now,
+                    LastModified = DateTime.Now,
+                    CreatedBy = User.Identity.Name,
+                    ModifiedBy = User.Identity.Name
+                };
+                db.ExternalMaintenancePaymentRequestDepValidations.Add(entity);
+                db.SaveChanges();
+                validation.ExternalMaintenancePaymentRequestDepValidationId = entity.ExternalMaintenancePaymentRequestDepValidationId;
+                validation.CreatedBy = entity.CreatedBy;
+            }
+
+            return Json(new[] { validation }.ToDataSourceResult(request, ModelState));
+        }
+        #endregion
+
         protected override void Dispose(bool disposing)
         {
             db.Dispose();

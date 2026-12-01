@@ -2018,6 +2018,7 @@
     <Compile Include="Areas\Maintenance\Controllers\CrmIntegrationCtrs\MntSalesQuoteController.cs" />
     <Compile Include="Areas\Maintenance\Controllers\ExternalComponentController.cs" />
     <Compile Include="Areas\Maintenance\Controllers\ExternalComponentDetailController.cs" />
+    <Compile Include="Areas\Maintenance\Controllers\ExternalCustomerVehicleRegistrationsController.cs" />
     <Compile Include="Areas\Maintenance\Controllers\ExternalPaymentRequestValidationController.cs" />
     <Compile Include="Areas\Maintenance\Controllers\ExternalServiceCenterController.cs" />
     <Compile Include="Areas\Maintenance\Controllers\ExternalServiceCenterPaymentController.cs" />
@@ -8108,6 +8109,12 @@
     <Content Include="Areas\HRM\Views\HRMContributionSettings\EditorTemplates\BenefitType.cshtml" />
     <Content Include="Areas\HRM\Views\HRMContributionSettings\EditorTemplates\contrubtiontype.cshtml" />
     <Content Include="Areas\HRM\Views\HRMContributionSettings\EditorTemplates\TaxRate.cshtml" />
+    <Content Include="Areas\Maintenance\Views\ExternalCustomerVehicleRegistrations\EditorTemplates\ExternalCustomerVehicleRegistrationEditor.cshtml" />
+    <Content Include="Areas\Maintenance\Views\ExternalCustomerVehicleRegistrations\Index.cshtml" />
+    <Content Include="Areas\Maintenance\Views\ExternalMaintenancePaymentRequest\EditorTemplates\BranchEditor.cshtml" />
+    <Content Include="Areas\Maintenance\Views\ExternalMaintenancePaymentRequest\EditorTemplates\BusinessUnitEditor.cshtml" />
+    <Content Include="Areas\Maintenance\Views\Shared\EditorTemplates\CostCategoryTemplate.cshtml" />
+    <Content Include="Areas\Maintenance\Views\Shared\EditorTemplates\VehiclePartDamageTypeMapping.cshtml" />
     <None Include="Properties\PublishProfiles\Brana.pubxml" />
     <None Include="Properties\PublishProfiles\FolderProfile.pubxml" />
     <None Include="Properties\PublishProfiles\FolderProfile1.pubxml" />

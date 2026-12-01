@@ -106,7 +106,9 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 TerminationDateAm = termination.TerminationDateAm,
                 ApplicationDateAm = termination.ApplicationDateAm,
                 Remark = termination.Remark,
-                EmployeeCode = termination.EmployeeCode,
+                EmployeeCode = string.IsNullOrEmpty(termination.EmployeeCode) || termination.EmployeeCode.Trim() == ""
+                    ? termination.Employee.EmployeeCode
+                    : termination.EmployeeCode,
                 DateCreated = termination.DateCreated,
                 LastModified = termination.LastModified,
                 CreatedBy = termination.CreatedBy,
@@ -249,9 +251,14 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 termination.Remark = "Notice period less than 30 days.";
                 return Json(new[] { termination }.ToDataSourceResult(request, ModelState));
             }
-            var employee = db.Person_Employee.FirstOrDefault(x => x.EmployeeId == termination.EmployeeId);
+            var employee = db.Person_Employee.Find(employeeId);
+            if (employee == null)
+            {
+                ModelState.AddModelError("", "Employee record not found.");
+                return Json(new[] { termination }.ToDataSourceResult(request, ModelState));
+            }
 
-            if (termination.IsEarlyRetirement && employee != null)
+            if (termination.IsEarlyRetirement)
             {
                 var age = DateTime.Now.Year - employee.DateOfBirth.Year;
 
@@ -279,7 +286,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                     ApplicationDate = termination.ApplicationDate,
                     TerminationDate = termination.TerminationDate,
                     Remark = termination.Remark,
-                    EmployeeCode = employee?.EmployeeCode??null,
+                    EmployeeCode = employee.EmployeeCode,
                     TerminationDateAm = termination.TerminationDateAm,
                     ApplicationDateAm = termination.ApplicationDateAm,
                     DateCreated = DateTime.Now,
@@ -295,6 +302,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 db.Terminations.Add(entity);
                 db.SaveChanges();
                 termination.TerminationId = entity.TerminationId;
+                termination.EmployeeId = entity.EmployeeId;
+                termination.EmployeeCode = entity.EmployeeCode;
                 if (diffDays < 30)
                 {
                     string messages = "Your termination request date length is less than 30. You need to return one month salary to finance.";

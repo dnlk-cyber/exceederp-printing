@@ -24,6 +24,7 @@
                columns.ForeignKey(c => c.FleetId, (IEnumerable)ViewData["PlateNumber"], "Value", "Text").Width(120);
            }
            columns.ForeignKey(c => c.GlFiscalYearId, (IEnumerable)ViewData["GlFiscalYear"], "Value", "Text").Width(120);
+           columns.ForeignKey(c => c.DepartmentId, (IEnumerable)ViewData["Department"], "Value", "Text").Width(140).Title("Department");
            columns.Command(command => { command.Edit(); command.Destroy(); }).Width(250);
        })
        .ToolBar(commands => commands.Create())

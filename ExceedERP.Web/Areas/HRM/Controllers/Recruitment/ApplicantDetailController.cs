@@ -177,26 +177,34 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
             if (!ModelState.IsValid)
                 return Json(new[] { applicant }.ToDataSourceResult(request, ModelState));
 
-            var entity = db.ApplicantDetails.Find(applicant.ApplicantDetailId);
-            if (entity == null)
+            using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
             {
-                ModelState.AddModelError("", "Applicant record not found.");
-                return Json(new[] { applicant }.ToDataSourceResult(request, ModelState));
-            }
+                var entity = db.ApplicantDetails.Find(applicant.ApplicantDetailId);
+                if (entity == null)
+                {
+                    ModelState.AddModelError("", "Applicant record not found.");
+                    return Json(new[] { applicant }.ToDataSourceResult(request, ModelState));
+                }
 
-            var registrationId = entity.ApplicantRegistrationId;
+                if (db.ApplicantScreenings.Any(x => x.ApplicantDetailId == entity.ApplicantDetailId))
+                {
+                    ModelState.AddModelError("", "This applicant cannot be deleted because a result has been recorded.");
+                    return Json(new[] { applicant }.ToDataSourceResult(request, ModelState));
+                }
 
-            db.ApplicantDetails.Remove(entity);
-            db.SaveChanges();
+                var registrationId = entity.ApplicantRegistrationId;
+                var registration = db.ApplicantRegistration.Find(registrationId);
+                if (registration != null)
+                {
+                    registration.NumberOfApplicant = db.ApplicantDetails.Count(x =>
+                        x.ApplicantRegistrationId == registrationId &&
+                        x.ApplicantDetailId != entity.ApplicantDetailId &&
+                        !string.IsNullOrEmpty(x.ApplicantName));
+                }
 
-            // ✅ Update NumberOfApplicant count after deletion
-            var registration = db.ApplicantRegistration.Find(registrationId);
-            if (registration != null)
-            {
-                registration.NumberOfApplicant = db.ApplicantDetails
-                    .Count(x => x.ApplicantRegistrationId == registrationId && !string.IsNullOrEmpty(x.ApplicantName));
-                db.Entry(registration).State = EntityState.Modified;
+                db.ApplicantDetails.Remove(entity);
                 db.SaveChanges();
+                transaction.Commit();
             }
 
             return Json(new[] { applicant }.ToDataSourceResult(request, ModelState));

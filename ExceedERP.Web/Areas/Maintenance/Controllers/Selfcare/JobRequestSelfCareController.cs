@@ -178,7 +178,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                         JobOrder.DateCreated = DateTime.Now;
                         JobOrder.LabourCost = 0;
                         JobOrder.SpareCost = 0;
-                        JobOrder.IsExternal = Request.Source == JobRequestSource.ExternalVehicle ? true : false;
+                        JobOrder.IsExternal = Request.Source == JobRequestSource.ExternalVehicle_Or_Machine ? true : false;
                         JobOrder.DateIssued = DateTime.Now;
                         JobOrder.Type = string.Empty;
                         JobOrder.EquipmentNo = PlateNum;
@@ -449,7 +449,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
             //JobRequest.RequestNumber = JobRequest.RequestNumber;
             //JobRequest.OperatorName = fleet.OperatorName;
             //JobRequest.AssetNum = fleet.UnitNum;
-            if (JobRequest.Source == JobRequestSource.CompanyVehicle)
+            if (JobRequest.Source == JobRequestSource.CompanyVehicle_Or_Machine)
             {
                 //var eqt = db.EquipmentInformation.FirstOrDefault(w => w.LicensePlate == JobRequest.LicensePlate);
                 //if (eqt != null)
@@ -602,7 +602,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                 JobOrder.DateCreated = DateTime.Now;
                 JobOrder.LabourCost = 0;
                 JobOrder.SpareCost = 0;
-                JobOrder.IsExternal = Request.Source == JobRequestSource.ExternalVehicle ? true : false;
+                JobOrder.IsExternal = Request.Source == JobRequestSource.ExternalVehicle_Or_Machine ? true : false;
                 JobOrder.DateIssued = DateTime.Now;
                 JobOrder.Type = string.Empty;
                 JobOrder.EquipmentNo = PlateNum;

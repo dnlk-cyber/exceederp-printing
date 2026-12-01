@@ -109,31 +109,131 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
         {
             ModelState.Remove("RepairTypeID");
 
-            List<RepairType> RepairTypes = _RepairTypeService.GetAll().Where(f => f.Name == RepairType.Name && f.RepairTypeID != RepairType.RepairTypeID).ToList();
+            if (RepairType == null)
+            {
+                return this.Json(new[] { RepairType }.ToDataSourceResult(request, ModelState));
+            }
+
+            var selectedSubcategory = _db.ItemCategorys
+                .FirstOrDefault(x => x.ItemCategoryCode == RepairType.SubCategoryCode);
+            var parentCode = selectedSubcategory?.ParentName ?? RepairType.CategoryCode;
+            var siblingSubcategoryCodes = _db.ItemCategorys
+                .Where(x => x.ParentName == parentCode)
+                .Select(x => x.ItemCategoryCode)
+                .ToList();
+
+            if (!siblingSubcategoryCodes.Contains(RepairType.SubCategoryCode))
+            {
+                siblingSubcategoryCodes.Add(RepairType.SubCategoryCode);
+            }
+
+            List<RepairType> RepairTypes = _RepairTypeService.GetAll()
+                .Where(f => f.Name == RepairType.Name
+                    && f.RepairTypeID != RepairType.RepairTypeID
+                    && !siblingSubcategoryCodes.Contains(f.SubCategoryCode))
+                .ToList();
             if (RepairTypes.Any())
             {
                 ModelState.Clear();
                 ModelState.AddModelError("ExistingName", " Repair Type with Name Already Exists ");
             }
-            List<RepairType> RepairTypeCodes = _RepairTypeService.GetAll().Where(f => f.Code == RepairType.Code && f.RepairTypeID != RepairType.RepairTypeID).ToList();
+            List<RepairType> RepairTypeCodes = _RepairTypeService.GetAll()
+                .Where(f => f.Code == RepairType.Code
+                    && f.RepairTypeID != RepairType.RepairTypeID
+                    && !siblingSubcategoryCodes.Contains(f.SubCategoryCode))
+                .ToList();
             if (RepairTypeCodes.Any())
             {
                 ModelState.Clear();
                 ModelState.AddModelError("ExistingName", " Repair Type with Code Already Exists ");
-
             }
-            if (RepairType != null)
+
+            if (ModelState.IsValid)
             {
+                var existingRepairType = _db.RepairType.Find(RepairType.RepairTypeID);
+                if (existingRepairType == null)
+                {
+                    ModelState.AddModelError("RepairTypeID", "The repair type was not found.");
+                    return this.Json(new[] { RepairType }.ToDataSourceResult(request, ModelState));
+                }
+
                 RepairType.ModifiedBy = User.Identity.Name;
                 RepairType.LastModified = DateTime.Now;
 
-                _db.RepairType.Attach(RepairType);
-                _db.Entry(RepairType).State = EntityState.Modified;
-                _db.SaveChanges();
+                var oldCode = existingRepairType.Code;
+                var siblingRepairTypes = _db.RepairType
+                    .Where(x => x.Code == oldCode && siblingSubcategoryCodes.Contains(x.SubCategoryCode))
+                    .ToList();
+
+                // The edited row must always be included, even when its code was
+                // changed in the popup or no sibling row existed yet.
+                if (!siblingRepairTypes.Any(x => x.RepairTypeID == existingRepairType.RepairTypeID))
+                {
+                    siblingRepairTypes.Add(existingRepairType);
+                }
+
+                using (var transaction = _db.Database.BeginTransaction())
+                {
+                    foreach (var siblingRepairType in siblingRepairTypes)
+                    {
+                        CopyRepairTypeValues(RepairType, siblingRepairType,
+                            siblingRepairType.RepairTypeID == existingRepairType.RepairTypeID
+                                ? RepairType.SubCategoryCode
+                                : siblingRepairType.SubCategoryCode == null
+                                ? RepairType.SubCategoryCode
+                                : siblingRepairType.SubCategoryCode);
+                    }
+
+                    // If a sibling does not yet have this repair type, create it so
+                    // the edited settings are available for every subcategory.
+                    var existingSubcategoryCodes = new HashSet<string>(
+                        siblingRepairTypes.Select(x => x.SubCategoryCode));
+                    foreach (var siblingCode in siblingSubcategoryCodes
+                        .Where(x => !existingSubcategoryCodes.Contains(x)))
+                    {
+                        var siblingCopy = new RepairType
+                        {
+                            RepairTypeID = Guid.NewGuid(),
+                            DateCreated = DateTime.Now,
+                            CreatedBy = User.Identity.Name
+                        };
+                        CopyRepairTypeValues(RepairType, siblingCopy, siblingCode);
+                        _db.RepairType.Add(siblingCopy);
+                    }
+
+                    _db.SaveChanges();
+                    transaction.Commit();
+                }
             }
 
 
             return this.Json(new[] { RepairType }.ToDataSourceResult(request, ModelState));
+        }
+
+        private static void CopyRepairTypeValues(RepairType source, RepairType target, string subcategoryCode)
+        {
+            target.CategoryCode = source.CategoryCode;
+            target.SubCategoryCode = subcategoryCode;
+            target.ServiceGroup = source.ServiceGroup;
+            target.Code = source.Code;
+            target.Name = source.Name;
+            target.IsGeneric = source.IsGeneric;
+            target.Weight = source.Weight;
+            target.StandaredTime = source.StandaredTime;
+            target.AutomotiveStandaredHour = source.AutomotiveStandaredHour;
+            target.PayableTime = source.PayableTime;
+            target.Difference = source.Difference;
+            target.LabourRateAtCompany = source.LabourRateAtCompany;
+            target.LabourRateAtCustomer = source.LabourRateAtCustomer;
+            target.TotalAmountCompany = source.TotalAmountCompany;
+            target.TotalAmountCustomer = source.TotalAmountCustomer;
+            target.Remark = source.Remark;
+            target.Reason = source.Reason;
+            target.Place = source.Place;
+            target.Time = source.Time;
+            target.Process = source.Process;
+            target.ModifiedBy = source.ModifiedBy;
+            target.LastModified = source.LastModified;
         }
 
         [AcceptVerbs(HttpVerbs.Post)]

@@ -61,7 +61,7 @@
                   columns.Bound(c => c.Reason).Width(150);
                   if (User.IsInRole(ExceedERP.Core.Domain.HrmConstants.HRAdmin))
                   {
-                      columns.Command(command => command.Custom("VoidLeave").Text("Void").Click("voidNonAnnualLeave")).Width(100);
+                      columns.Command(command => command.Custom("VoidLeave").Text("Void and return").Click("voidNonAnnualLeave")).Width(145);
                   }
 
               })
@@ -557,7 +557,7 @@
         e.preventDefault();
         var grid = this;
         var leave = grid.dataItem($(e.currentTarget).closest("tr"));
-        if (!leave || !window.confirm("Void this leave request?")) return;
+        if (!leave || !window.confirm("Void this leave request, cancel its approvals, and return it to the requester?")) return;
 
         $.post('@Url.Action("VoidNonAnnualLeave", "LeaveRequestStatus", new { area = "HRM" })',
             $.extend({ id: leave.LeaveRequestId }, sendForgery()))

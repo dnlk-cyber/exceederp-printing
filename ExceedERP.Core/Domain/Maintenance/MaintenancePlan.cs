@@ -29,6 +29,8 @@ namespace ExceedERP.Core.Domain.Maintenance
         public decimal AverageMaintenanceCostCM { get; set; }
         public Guid? MaintenanceCenterId { get; set; }  
         public int ServiceCenterId { get; set; }
+        [Display(Name = "Department")]
+        public int? DepartmentId { get; set; }
     }
 
     public class MaintenancePlanDetail : TrackUserSettingOperation

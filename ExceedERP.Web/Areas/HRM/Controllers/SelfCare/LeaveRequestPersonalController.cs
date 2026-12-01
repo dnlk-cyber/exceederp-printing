@@ -265,7 +265,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             List<int> employeeIds = EmployeeHelper.GetSubordinates_FilteredByHead(employeeId);
             // join LeaveRequest with the latest RequestStatus for each Leave
             var query = from lr in db.LeaveRequest
-                        where ((employeeIds.Contains(lr.EmployeeId)&&lr.IsForOther)||lr.EmployeeId== employeeId)
+                        where ((employeeIds.Contains(lr.EmployeeId)&&lr.IsForOther)||lr.EmployeeId== employeeId
+                            || (lr.IsVoid && lr.Type != LeaveType.ANNUAL && lr.RequesterId == employeeId))
                         join rsGroup in
                             (
                                 from r in db.RequestesStatus
@@ -307,6 +308,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                             IsChangeInDepartment = rs != null && rs.LatestStatus != null && rs.LatestStatus.Status == RequestStatus.DEPARTMENT_APPROVAL,
                             IsPending = rs != null && rs.LatestStatus != null && rs.LatestStatus.Status == RequestStatus.PEND,
                             IsRejected = rs != null && rs.LatestStatus != null && rs.LatestStatus.Status == RequestStatus.REJECT,
+                            IsWaiting = rs != null && rs.LatestStatus != null && rs.LatestStatus.Status == RequestStatus.WAITING_FOR_APPROVAL,
                             EmployeeCode = lr.Employee.EmployeeCode, // navigation property
                             lr.DepartmentOnlineApprovedBy,
                             lr.Status,
@@ -938,7 +940,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
            
 
             var leavrequest = db.LeaveRequest.Find(leaveRequest.LeaveRequestId);
-            if (leavrequest == null || LeaveRequestEditService.IsLocked(leavrequest))
+            if (leavrequest == null || LeaveRequestEditService.IsLocked(db, leavrequest))
             {
                 ModelState.AddModelError("", "This leave request is unavailable or has already been submitted and cannot be edited.");
                 return Json(new[] { leaveRequest }.ToDataSourceResult(request, ModelState));
@@ -1392,7 +1394,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
         {
             ModelState.Clear();
             var entity = db.LeaveRequest.Find(leaveRequest.LeaveRequestId);
-            if (entity == null || LeaveRequestEditService.IsLocked(entity))
+            if (entity == null || LeaveRequestEditService.IsLocked(db, entity))
             {
                 ModelState.AddModelError("", "This leave request is unavailable or has already been submitted and cannot be canceled.");
             }
@@ -2214,7 +2216,9 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
         }
         public ActionResult UpdateIsOnlineApproved()
         {
-            var leaveRequests = db.LeaveRequest.Where(x => !x.IsOnlineApproved).ToList();
+            var leaveRequests = db.LeaveRequest
+                .Where(x => !x.IsOnlineApproved && (!x.IsVoid || x.Type == LeaveType.ANNUAL))
+                .ToList();
             foreach (var leaveRequest in leaveRequests)
             {
                 var requestStatus = db.RequestesStatus.FirstOrDefault(x => x.RequestId == leaveRequest.LeaveRequestId && x.Status == RequestStatus.APPROVE && x.ReferenceType == "Leave");

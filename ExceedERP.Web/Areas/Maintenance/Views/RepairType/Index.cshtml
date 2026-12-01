@@ -26,7 +26,7 @@
             columns.Bound(e => e.TotalAmountCompany).Width(110);
             columns.Bound(e => e.TotalAmountCustomer).Width(110);
             columns.Bound(e => e.Remark).Width(100);
-            columns.Command(command => { command.Edit(); /*command.Destroy();*/ }).Width(250);
+            columns.Command(command => { command.Edit(); command.Destroy(); }).Width(250);
 
         }).ToolBar(commands => commands.Create())
            .Editable(editable =>

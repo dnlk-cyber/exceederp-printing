@@ -200,6 +200,7 @@
         {
             e.DetailExpand("onDetailExpandUser");
             e.DataBound("onDataBound");
+            e.BeforeEdit("preventLockedLeaveRequestEdit");
             e.Edit("onEdit");
             e.Save("GetDate");
         })
@@ -274,7 +275,7 @@
                             )
 
                             <div style="margin-top: 10px;">
-                                # if (!IsSendForApproval){ #
+                                # if (!IsSendForApproval && !IsVoid){ #
                                 <a onclick='return sendForApproval("#=LeaveRequestId#")' class="btn btn-xs btn-primary" title="Send for Approval">
                                     <i class="fa fa-share-square"></i> Send for Approval
                                 </a>&nbsp;&nbsp;

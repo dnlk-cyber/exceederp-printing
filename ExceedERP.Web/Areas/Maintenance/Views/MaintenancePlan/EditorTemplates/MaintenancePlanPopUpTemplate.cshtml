@@ -52,6 +52,21 @@
     }
     <div class="col-sm-2">
         <div class="form-group">
+            <label>Department</label>
+            <div>
+                @(Html.Kendo().DropDownListFor(model => model.DepartmentId)
+                .DataValueField("Value")
+                .DataTextField("Text")
+                .Filter(FilterType.Contains)
+                .OptionLabel("Select department (optional)")
+                .HtmlAttributes(new { style = "width:100%" })
+                .BindTo((System.Collections.IEnumerable)ViewData["Department"])
+                .ValuePrimitive(true))
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-2">
+        <div class="form-group">
             <label>Equipment Category</label>
             <div>
                 @(Html.Kendo().DropDownListFor(model => model.EquipmentCategoryId)

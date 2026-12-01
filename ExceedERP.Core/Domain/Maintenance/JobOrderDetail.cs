@@ -17,7 +17,7 @@ namespace ExceedERP.Core.Domain.Maintenance
         [DisplayName("Service Group")]
         public ServiceGroup ServiceGroup { get; set; }
         public int ServiceGroupSettingId { get; set; }
-        public Guid ServiceID { get; set; }
+        public Guid? ServiceID { get; set; }
         [NotMapped]
         public bool IsCreatedAfterApproval { get; set; }
         public string ServiceName { get; set; }

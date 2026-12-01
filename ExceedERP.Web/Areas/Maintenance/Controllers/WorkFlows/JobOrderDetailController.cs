@@ -326,25 +326,25 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                     ServiceCrewService _ServiceCrewService = new ServiceCrewService();
                     List<ServiceCrew> JobCrew = new List<ServiceCrew>();
 
-                    var Service = _ServiceService.GetById(JobOrderDetail.ServiceID);
+                    //var Service = _ServiceService.GetById(JobOrderDetail.ServiceID);
 
                     IMechanicCrewService _MechanicCrewService = new MechanicCrewService();
 
-                    var Crews = _MechanicCrewService.GetAll()
-                        .Where(s => s.SectionId == Service.SectionId)
-                        .Select(
-                            f =>
-                                new ServiceCrew
-                                {
-                                    ServiceCrewID = Guid.NewGuid(),
-                                    ServiceID = JobOrderDetail.JobOrderDetailID,
-                                    MechanicCrewID = f.MechanicCrewID,
-                                    ServiceName = f.FullName,
-                                    DateCreated = f.DateHired,
-                                    HourlyWage = f.HourlyWage
-                                }).ToList();
-                    JobCrew.AddRange(Crews);
-                    _ServiceCrewService.InsertBatch(JobCrew.DistinctByField(x => x.MechanicCrewID).ToList());
+                    //var Crews = _MechanicCrewService.GetAll()
+                    //    .Where(s => s.SectionId == Service.SectionId)
+                    //    .Select(
+                    //        f =>
+                    //            new ServiceCrew
+                    //            {
+                    //                ServiceCrewID = Guid.NewGuid(),
+                    //                ServiceID = JobOrderDetail.JobOrderDetailID,
+                    //                MechanicCrewID = f.MechanicCrewID,
+                    //                ServiceName = f.FullName,
+                    //                DateCreated = f.DateHired,
+                    //                HourlyWage = f.HourlyWage
+                    //            }).ToList();
+                    //JobCrew.AddRange(Crews);
+                    //_ServiceCrewService.InsertBatch(JobCrew.DistinctByField(x => x.MechanicCrewID).ToList());
 
                 }
 

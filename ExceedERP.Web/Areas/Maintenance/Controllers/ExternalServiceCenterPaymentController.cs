@@ -35,6 +35,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                 Invoice=model.Invoice,
                 Tax = model.Tax,
                 Total = model.Total,
+                CostCategory = model.CostCategory,
                 UnitPrice = model.UnitPrice,
                 GlTaxRateId = model.GlTaxRateId
             });

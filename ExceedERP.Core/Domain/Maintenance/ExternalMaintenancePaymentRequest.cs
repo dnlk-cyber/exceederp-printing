@@ -73,6 +73,7 @@ namespace ExceedERP.Core.Domain.Maintenance
         public DateTime? Date { get; set; }
         public int Quantity { get; set; }
         public decimal UnitPrice { get; set; } 
+        public CostCategory CostCategory { get; set; }
         public decimal SubTotal { get; set; }
         [Display(Name ="Tax")]
         public int GlTaxRateId { get; set; }

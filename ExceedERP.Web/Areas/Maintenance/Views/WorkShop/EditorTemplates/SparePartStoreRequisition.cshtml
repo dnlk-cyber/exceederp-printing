@@ -151,83 +151,83 @@
         <div class="col-md-3 ro1">
 
 
-           
+
 
             <div class="form-group">
                 @Html.LabelFor(model => model.EmployeeId, htmlAttributes: new { @class = "control-label col-md-8" })
                 <div class="col-md-6">
                     @(Html.Kendo().DropDownListFor(model => model.EmployeeId)
-                                  .ValuePrimitive(true)
-                                  .OptionLabel("Select Employee")
-                                  .DataTextField("Name")
-                                  .DataValueField("Code")
-                                  .Filter("contains")
-                                  .DataSource(dataSource =>
-                                  {
-                                      dataSource.Read(read => read.Action("GetEmployes", "MaintenanceDataProvider").Data("sendForgery"))
-                                              .ServerFiltering(false);
-                                  }))
+                                          .ValuePrimitive(true)
+                                          .OptionLabel("Select Employee")
+                                          .DataTextField("Name")
+                                          .DataValueField("Code")
+                                          .Filter("contains")
+                                          .DataSource(dataSource =>
+                                          {
+                                              dataSource.Read(read => read.Action("GetEmployes", "MaintenanceDataProvider").Data("sendForgery"))
+                                                      .ServerFiltering(false);
+                                          }))
                     @Html.ValidationMessageFor(model => model.EmployeeId, "", new { @class = "text-danger" })
                 </div>
             </div>
             <div class="row"></div>
-            
+
 
             <br />
-            @*<div class="form-group">
+            <div class="form-group">
                 @Html.LabelFor(model => model.IsForOther, htmlAttributes: new { @class = "control-label col-md-8" })
                 <div class="col-md-6">
                     @Html.Kendo().CheckBoxFor(model => model.IsForOther).HtmlAttributes(new { onchange = "isForOther(this)" })
                     @Html.ValidationMessageFor(model => model.IsForOther, "", new { @class = "text-danger" })
                 </div>
-            </div>*@
-            <div class="row"></div>
-            
-            @*<div class="form-group" id="forbranchDiv" style="display: none">
-                @Html.LabelFor(model => model.ForBranchId, htmlAttributes: new { @class = "control-label col-md-8" })
-                @*<div class="col-md-6">
-                    @(Html.Kendo().DropDownListFor(model => model.ForBranchId)
-                          .ValuePrimitive(true)
-                                //.OptionLabel("Select Branch...")
-                                .DataTextField("Name")
-                                .DataValueField("Code")
-                                .Filter("contains")
-                                .DataSource(dataSource =>
-                                {
-                                    dataSource.Read(read => read.Action("GetAllBranches", "MaintenanceDataProvider").Data("sendForgery"))
-                                        .ServerFiltering(false);
-                                })
-                          )
-                    @Html.ValidationMessageFor(model => model.ForBranchId, "", new { @class = "text-danger" })
-                </div>
-            </div>*@
-            <div class="row"></div>
-            <br/>
-
-            <div class="form-group">
-                @Html.LabelFor(model => model.Remark, htmlAttributes: new { @class = "control-label col-md-8" })
-                <div class="col-md-6">
-                    @Html.Kendo().TextBoxFor(model => model.Remark)
-                    @Html.ValidationMessageFor(model => model.Remark, "", new { @class = "text-danger" })
-                </div>
             </div>
             <div class="row"></div>
 
-            @*<div class="form-group">
-                @Html.LabelFor(model => model.JobOrderNo, htmlAttributes: new { @class = "control-label col-md-8" })
+            <div class="form-group" id="forbranchDiv" style="display: none">
+                @Html.LabelFor(model => model.ForBranchId, htmlAttributes: new { @class = "control-label col-md-8" })
                 <div class="col-md-6">
-                    @(Html.Kendo().DropDownListFor(model => model.JobOrderNo)
-                          .ValuePrimitive(true)
-                          .DataTextField("Name") 
-                          .DataValueField("Value")
-                          .Filter(FilterType.Contains)
-                          .OptionLabel("Select Job Order ")
-                          .HtmlAttributes(new { style = "width:100%" })
-                          .DataSource(d => d.Read(r => r.Action("JobOrderDDBind", "FleetDataProvider", new { area = "FleetManagement" }).Data("sendForgery"))
-                              .ServerFiltering(false)))
-                    @Html.ValidationMessageFor(model => model.JobOrderNo, "", new { @class = "text-danger" })
+                    @(Html.Kendo().DropDownListFor(model => model.ForBranchId)
+                                  .ValuePrimitive(true)
+                                        //.OptionLabel("Select Branch...")
+                                        .DataTextField("Name")
+                                        .DataValueField("BranchId")
+                                        .Filter("contains")
+                                        .DataSource(dataSource =>
+                                        {
+                                            dataSource.Read(read => read.Action("GetAllBranches", "MaintenanceDataProvider").Data("sendForgery"))
+                                                .ServerFiltering(false);
+                                        })
+                    )
+                    @Html.ValidationMessageFor(model => model.ForBranchId, "", new { @class = "text-danger" })
                 </div>
-            </div>*@
+            </div>
+            @* <div class="row"></div>
+        <br/>
+
+        <div class="form-group">
+            @Html.LabelFor(model => model.Remark, htmlAttributes: new { @class = "control-label col-md-8" })
+            <div class="col-md-6">
+                @Html.Kendo().TextBoxFor(model => model.Remark)
+                @Html.ValidationMessageFor(model => model.Remark, "", new { @class = "text-danger" })
+            </div>
+        </div>
+        <div class="row"></div>
+
+        @*<div class="form-group">
+            @Html.LabelFor(model => model.JobOrderNo, htmlAttributes: new { @class = "control-label col-md-8" })
+            <div class="col-md-6">
+                @(Html.Kendo().DropDownListFor(model => model.JobOrderNo)
+                      .ValuePrimitive(true)
+                      .DataTextField("Name")
+                      .DataValueField("Value")
+                      .Filter(FilterType.Contains)
+                      .OptionLabel("Select Job Order ")
+                      .HtmlAttributes(new { style = "width:100%" })
+                      .DataSource(d => d.Read(r => r.Action("JobOrderDDBind", "FleetDataProvider", new { area = "FleetManagement" }).Data("sendForgery"))
+                          .ServerFiltering(false)))
+                @Html.ValidationMessageFor(model => model.JobOrderNo, "", new { @class = "text-danger" })
+            </div>
+        </div>*@
             <div class="row"></div>
 
         </div>

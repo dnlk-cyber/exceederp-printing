@@ -672,52 +672,38 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
         {
             ModelState.Clear();
 
-            if (!DeleteApplicantUnderThisVacancy(applicantRegistration.ApplicantRegistrationId))
+            using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
             {
-                ModelState.AddModelError("", "Can't delete this vacancy");
-            }
-            if (ModelState.IsValid)
-            {
-                var entity = new ApplicantRegistration
+                var registration = db.ApplicantRegistration.Find(applicantRegistration.ApplicantRegistrationId);
+                if (registration == null)
                 {
-                    ApplicantRegistrationId = applicantRegistration.ApplicantRegistrationId,
-                    VacancyId = applicantRegistration.VacancyId,
-                    IsTransfered = false,
-                    OrgBranchName = applicantRegistration.OrgBranchName,
-                    DateCreated = applicantRegistration.DateCreated,
-                    LastModified = applicantRegistration.LastModified,
-                    CreatedBy = applicantRegistration.CreatedBy,
-                    ModifiedBy = applicantRegistration.ModifiedBy,
-                    VacancyType = applicantRegistration.VacancyType,
-                };
-                #region delete log
-                UserHelper.DeleteLog(Request.UserHostAddress, "Delete", "Success", User.Identity.Name, "Deleted vacancy id from applicant registration" + applicantRegistration.VacancyId);
-                #endregion
-                db.ApplicantRegistration.Attach(entity);
-                db.ApplicantRegistration.Remove(entity);
+                    ModelState.AddModelError("", "Applicant registration not found.");
+                    return Json(new[] { applicantRegistration }.ToDataSourceResult(request, ModelState));
+                }
+
+                var applicants = db.ApplicantDetails.Where(x => x.ApplicantRegistrationId == registration.ApplicantRegistrationId);
+                var applicantIds = applicants.Select(x => x.ApplicantDetailId);
+                if (db.ApplicantScreenResults.Any(x => x.VacancyId == registration.VacancyId) ||
+                    db.ApplicantScreenings.Any(x => applicantIds.Contains(x.ApplicantDetailId)))
+                {
+                    ModelState.AddModelError("", "This registration cannot be deleted because applicant results have been recorded.");
+                    return Json(new[] { applicantRegistration }.ToDataSourceResult(request, ModelState));
+                }
+
+                db.ApplicantDetails.RemoveRange(applicants.ToList());
+                db.ApplicantRegistration.Remove(registration);
                 db.SaveChanges();
+                transaction.Commit();
+
+                applicantRegistration.VacancyId = registration.VacancyId;
             }
 
+            UserHelper.DeleteLog(Request.UserHostAddress, "Delete", "Success", User.Identity.Name,
+                "Deleted vacancy id from applicant registration " + applicantRegistration.VacancyId);
 
             return Json(new[] { applicantRegistration }.ToDataSourceResult(request, ModelState));
         }
-        public bool DeleteApplicantUnderThisVacancy(int id)
-        {
-            var applicants = db.ApplicantDetails.Where(x => x.ApplicantRegistrationId == id).ToList();
-            foreach (var app in applicants)
-            {
-                db.ApplicantDetails.Attach(app);
-                db.ApplicantDetails.Remove(app);
-                db.SaveChanges();
-            }
 
-            var checkApplicants = db.ApplicantDetails.Where(x => x.ApplicantRegistrationId == id).Count();
-            if (checkApplicants > 0)
-            {
-                return false;
-            }
-            return true;
-        }
         public ActionResult ImportApplicantsFromExcel([DataSourceRequest]DataSourceRequest request, IEnumerable<HttpPostedFileBase> file, string id)
         {
 

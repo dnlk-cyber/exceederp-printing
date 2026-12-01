@@ -1,15 +1,10 @@
 ﻿@using System.Collections
 @using ExceedERP.Core.Localization
-@using ExceedERP.Core.Domain.Common
 @(Html.Kendo().DropDownListFor(m => m)
- .OptionLabel(Resources.Select)
-      .DataTextField("Name")
-      .DataValueField("ContributionTypeId")
-      .Filter("contains")
-      .DataSource(dataSource =>
-      {
-          dataSource.Read(read => read.Action("GetContributionType", "HealthDataProvider", new { area = "Health" }).Data("sendForgery"))
-                               .ServerFiltering(false);
-      })
-                    .ValuePrimitive(true)
+    .OptionLabel(Resources.Select)
+    .DataTextField("Name")
+    .DataValueField("ContributionTypeId")
+    .BindTo((IEnumerable)ViewData["Contributiontype"])
+    .Filter("contains")
+    .ValuePrimitive(true)
 )

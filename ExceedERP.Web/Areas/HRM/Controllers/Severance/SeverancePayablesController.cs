@@ -155,92 +155,96 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
         }
         public JsonResult PaySeverancePayble(int id)
         {
-            var payableDetail = db.SeverancePayableDetails.Find(id);
-            if (payableDetail == null)
+            using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
             {
-                return Json(new { Message = "Record tot found", Status = "NOT-OK" }, JsonRequestBehavior.AllowGet);
-            }
-            if (payableDetail.IsSendForPayment)
-            {
-                return Json(new { Message = "Already sent for Payment .", Status = "NOT-OK" }, JsonRequestBehavior.AllowGet);
+                var payableDetail = db.SeverancePayableDetails.Find(id);
+                if (payableDetail == null)
+                {
+                    return Json(new { Message = "Record tot found", Status = "NOT-OK" }, JsonRequestBehavior.AllowGet);
+                }
+                if (payableDetail.IsSendForPayment)
+                {
+                    return Json(new { Message = "Already sent for Payment .", Status = "NOT-OK" }, JsonRequestBehavior.AllowGet);
 
-            }
-            var glTax = db.GLTaxRates.FirstOrDefault();
-            if (glTax == null)
-            {
-                return Json(new { Message = "set  GLTax Rates first .", Status = "NOT-OK" }, JsonRequestBehavior.AllowGet);
+                }
+                var glTax = db.GLTaxRates.FirstOrDefault();
+                if (glTax == null)
+                {
+                    return Json(new { Message = "set  GLTax Rates first .", Status = "NOT-OK" }, JsonRequestBehavior.AllowGet);
 
-            }
-            var requestEntity = new PaymentRequest
-            {
-                SupplierId = "0",
-                IsNewSupplier = false,
-                Supplier = " ",
-                Purchaser = 0,
-                ReasonOfPayment = "Severance Payment detail ",
-                Source = "Severance Payment Detail",
-                SourceId = id.ToString(),
-                RequestDate = DateTime.Now.Date,
-                RequestDateAm = XAPI.EthiopicDateTime.GetEthiopicDate(DateTime.Now.Day, DateTime.Now.Month, DateTime.Now.Year),
-                InvoiceNo = "0",
-                PurchaseRequestNo = "0",
-                PONo = "0",
-                GRN = "0",
-                BranchId = payableDetail.BranchId,
-                BusinessUnitId = payableDetail.BusinessUnitId??0,
-                OrgStuructureId = payableDetail.OrgStructureId,
-                EmployeeId = payableDetail.EmployeeId,
-                Paid = false,
-                IsSendForApproval = true,
-                SendForApprovalBy = User.Identity.Name,
-                SendForApprovalTime = DateTime.Now,
-                IsDepartmentOnlineApproved = true,
-                DepartmentOnlineApprovedBy = User.Identity.Name,
-                DepartmentOnlineApprovedTime = DateTime.Now,
+                }
+                var requestEntity = new PaymentRequest
+                {
+                    SupplierId = "0",
+                    IsNewSupplier = false,
+                    Supplier = " ",
+                    Purchaser = 0,
+                    ReasonOfPayment = "Severance Payment detail ",
+                    Source = "Severance Payment Detail",
+                    SourceId = id.ToString(),
+                    RequestDate = DateTime.Now.Date,
+                    RequestDateAm = XAPI.EthiopicDateTime.GetEthiopicDate(DateTime.Now.Day, DateTime.Now.Month, DateTime.Now.Year),
+                    InvoiceNo = "0",
+                    PurchaseRequestNo = "0",
+                    PONo = "0",
+                    GRN = "0",
+                    BranchId = payableDetail.BranchId,
+                    BusinessUnitId = payableDetail.BusinessUnitId??0,
+                    OrgStuructureId = payableDetail.OrgStructureId,
+                    EmployeeId = payableDetail.EmployeeId,
+                    Paid = false,
+                    IsSendForApproval = true,
+                    SendForApprovalBy = User.Identity.Name,
+                    SendForApprovalTime = DateTime.Now,
+                    IsDepartmentOnlineApproved = true,
+                    DepartmentOnlineApprovedBy = User.Identity.Name,
+                    DepartmentOnlineApprovedTime = DateTime.Now,
 
-                FromBranchId = payableDetail.BranchId,
-                FromBusinessUnitId = payableDetail.BusinessUnitId??0,
-                CreatedAtBranchId = payableDetail.BranchId,
-                CreatedAtBusinessUnitId = payableDetail.BusinessUnitId??0,
-                CreatedAtOrgStructureId = payableDetail.OrgStructureId,
-                CreatedBy = User.Identity.Name,
-                DateCreated = DateTime.Now.Date,
-                ModifiedBy = User.Identity.Name,
-                LastModified = DateTime.Now.Date
+                    FromBranchId = payableDetail.BranchId,
+                    FromBusinessUnitId = payableDetail.BusinessUnitId??0,
+                    CreatedAtBranchId = payableDetail.BranchId,
+                    CreatedAtBusinessUnitId = payableDetail.BusinessUnitId??0,
+                    CreatedAtOrgStructureId = payableDetail.OrgStructureId,
+                    CreatedBy = User.Identity.Name,
+                    DateCreated = DateTime.Now.Date,
+                    ModifiedBy = User.Identity.Name,
+                    LastModified = DateTime.Now.Date
               
 
 
 
-            };
-            db.PaymentRequests.Add(requestEntity);
-            db.SaveChanges();
+                };
+                db.PaymentRequests.Add(requestEntity);
+                db.SaveChanges();
           
-            var RequestEntityDetail = new PaymentRequestLine
-            {
-                PaymentRequestId = requestEntity.PaymentRequestId,
-                Amount = payableDetail.NetPay,
-                TaxAmount = payableDetail.AccTaxDifference,
-                TotalAmount = payableDetail.NetPay,
-                ItemName = glTax.TaxName.ToString(),
-                GLTaxRateID = glTax?.GLTaxRateID??0,
-                Description = "Severance Payment",
-                Remark = "Severance Payment",
-                CreatedBy = User.Identity.Name,
-                DateCreated = DateTime.Now.Date,
-                ModifiedBy = User.Identity.Name,
-                LastModified = DateTime.Now.Date,
+                var RequestEntityDetail = new PaymentRequestLine
+                {
+                    PaymentRequestId = requestEntity.PaymentRequestId,
+                    Amount = payableDetail.NetPay,
+                    TaxAmount = payableDetail.AccTaxDifference,
+                    TotalAmount = payableDetail.NetPay,
+                    ItemName = glTax.TaxName.ToString(),
+                    GLTaxRateID = glTax?.GLTaxRateID??0,
+                    Description = "Severance Payment",
+                    Remark = "Severance Payment",
+                    CreatedBy = User.Identity.Name,
+                    DateCreated = DateTime.Now.Date,
+                    ModifiedBy = User.Identity.Name,
+                    LastModified = DateTime.Now.Date,
 
-            };
-            db.PaymentRequestLines.Add(RequestEntityDetail);
-            db.SaveChanges();
+                };
+                db.PaymentRequestLines.Add(RequestEntityDetail);
             
            
-            payableDetail.IsSendForPayment = true;
-            payableDetail.SendBy = User.Identity.Name;
-            payableDetail.DateSent = DateTime.Now.Date;
-            payableDetail.PaymentRequestId = requestEntity.PaymentRequestId;
-            db.Entry(payableDetail).State = EntityState.Modified;
-            db.SaveChanges();
+                payableDetail.IsSendForPayment = true;
+                payableDetail.SendBy = User.Identity.Name;
+                payableDetail.DateSent = DateTime.Now.Date;
+                payableDetail.PaymentRequestId = requestEntity.PaymentRequestId;
+                db.Entry(payableDetail).State = EntityState.Modified;
+                db.SaveChanges();
+                transaction.Commit();
+            }
+
             return Json(new { Message = "Successfully Sent for payment Request.", Status = "OK" }, JsonRequestBehavior.AllowGet);
 
 
@@ -308,10 +312,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
                     }
 
                     DateTime date = fiscalYear.DateTo > DateTime.Now ? DateTime.Now : fiscalYear.DateTo;
-                    decimal totaYearOfExperience = 0;
                     string Experience = "";
-                    decimal years = 0;
-                    decimal months = 0;
                     decimal totalServiceInmonth = 0;
                     decimal grossCompensatioPayment = 0;
                     decimal compensatioPaymentT = 0;
@@ -319,10 +320,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
                     decimal taxOnMonthlySalaryCompensation = 0;
                     decimal taxdiffernce = 0;
                     decimal accTaxdiffernce = 0;
-                    decimal days = 0;
                     decimal tax = 0;
                     decimal netPay = 0;
-                    decimal balance = 0;
                     decimal monthsFromGrossCompansations = 0;
                     decimal monthlySalary = placement.Salary;
                     if (monthlySalary <= 0)
@@ -330,12 +329,6 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
 
                     if (HasRequiredExperience(now, employee, placement))
                     {
-                        totaYearOfExperience = CalculateTotalYearsOfExperience(now, employee.HiredDate);
-                        balance = CalculateBalance(totaYearOfExperience, placement);
-                        years = TotalYears(now, employee.HiredDate);
-                        months = TotalMonths(now, employee.HiredDate);
-                        days = TotalDays(now, employee.HiredDate);
-                        //grossCompensatioPayment = CalculateBalance(totaYearOfExperience, placement);
                         var (year, month, day) = TotalYearsOfExperience(now, employee.HiredDate);
                         tax = RoundSeveranceAmount((decimal)XAPI.IncomeTax.GetIncomeTax((float)monthlySalary));
 
@@ -376,8 +369,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
                         taxOnMonthlySalaryCompensation = (decimal)XAPI.IncomeTax.GetIncomeTax((float)otherYearPayment);
                         taxdiffernce = partialMonthsTax;
                         accTaxdiffernce = TotalTax;
-                        //netPay = CalculateNetPay(balance, placement.Salary, tax);
-                        netPay = grossCompensatioPayment - accTaxdiffernce;
+                        netPay = RoundSeveranceAmount(grossCompensatioPayment - accTaxdiffernce);
                         var payableDetail = db.SeverancePayableDetails
                            .FirstOrDefault(x => x.EmployeeId == employee.EmployeeId && x.SeverancePayableId == id);
                         if (payableDetail == null)
@@ -387,7 +379,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
                                 SeverancePayableId = id,
                                 EmployeeCode = employee.EmployeeCode,
                                 EmployeeId = employee.EmployeeId,
-                                Balance = balance,
+                                Balance = grossCompensatioPayment,
                                 BranchId = placement.BranchId,
                                 BusinessUnitId = placement.BusinessUnitId,
                                 OrgStructureId = placement.OrgStructureId,
@@ -405,12 +397,12 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
                                 TaxDifference = taxdiffernce,
                                 AccTaxDifference = accTaxdiffernce,
                                 NetPay = netPay,
-                                NoneTaxableTotal = balance,
+                                NoneTaxableTotal = grossCompensatioPayment,
                                 NumberOFYears = Experience,
                                 SpecialSalaryDeduction = 0,
                                 OrgBranchName = " ",
-                                TaxWithheldComTax = CalculateTaxWithheld(balance, placement.Salary, tax),
-                                TotalDeductions = CalculateDeductions(balance, placement.Salary, tax),
+                                TaxWithheldComTax = accTaxdiffernce,
+                                TotalDeductions = accTaxdiffernce,
                                 Remark = "this Severance is Generated On " + now.ToString("dd.MM.yyyy"),
                                 DateCreated = DateTime.Now.Date,
                                 CreatedBy = User.Identity.Name,
@@ -442,14 +434,14 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
                             payableDetail.TaxDifference = taxdiffernce;
                             payableDetail.AccTaxDifference = accTaxdiffernce;
                             payableDetail.NetPay = netPay;
-                            payableDetail.NoneTaxableTotal = balance;
+                            payableDetail.Balance = grossCompensatioPayment;
+                            payableDetail.NoneTaxableTotal = grossCompensatioPayment;
                             payableDetail.NumberOFYears = Experience;
                             payableDetail.SpecialSalaryDeduction = 0;
                             payableDetail.OrgBranchName = " ";
-                            payableDetail.TaxWithheldComTax = CalculateTaxWithheld(balance, placement.Salary, tax);
-                            payableDetail.TotalDeductions = CalculateDeductions(balance, placement.Salary, tax);
+                            payableDetail.TaxWithheldComTax = accTaxdiffernce;
+                            payableDetail.TotalDeductions = accTaxdiffernce;
                             payableDetail.Remark = "This Severance is regenerated on " + now.ToString("dd.MM.yyyy");
-                            payableDetail.TotalDeductions = CalculateDeductions(balance, placement.Salary, tax);
                             payableDetail.LastModified = DateTime.Now;
                             payableDetail.ModifiedBy = User.Identity.Name;
                             db.Entry(payableDetail).State = EntityState.Modified;
@@ -477,10 +469,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
                     }
 
                     DateTime date = fiscalYear.DateTo > DateTime.Now ? DateTime.Now : fiscalYear.DateTo;
-                    decimal totaYearOfExperience = 0;
                     string Experience = "";
-                    decimal years = 0;
-                    decimal months = 0;
                     decimal totalServiceInmonth = 0;
                     decimal grossCompensatioPayment = 0;
                     decimal compensatioPaymentT = 0;
@@ -488,32 +477,23 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
                     decimal taxOnMonthlySalaryCompensation = 0;
                     decimal taxdiffernce = 0;
                     decimal accTaxdiffernce = 0;
-                    decimal days = 0;
                     decimal tax = 0;
                     decimal netPay = 0;
-                    decimal balance = 0;
                     if (HasRequiredExperience(now, employee, placement))
                     {
-                        totaYearOfExperience = CalculateTotalYearsOfExperience(now, employee.HiredDate);
-                        balance = CalculateBalance(totaYearOfExperience, placement);
-                        years = TotalYears(now, employee.HiredDate);
-                        months = TotalMonths(now, employee.HiredDate);
-                        days = TotalDays(now, employee.HiredDate);
-                        //grossCompensatioPayment = CalculateBalance(totaYearOfExperience, placement);
                         var (year, month, day) = TotalYearsOfExperience(now, employee.HiredDate);
 
                         //totalServiceInmonth = TotalServiceInMonths(now, employee.HiredDate);
                         totalServiceInmonth = (year * 12) + month + ((decimal)day / 30); ;
-                        grossCompensatioPayment = CalculateGrossCompensationPayment(totalServiceInmonth, placement);
+                        grossCompensatioPayment = RoundSeveranceAmount(CalculateGrossCompensationPayment(totalServiceInmonth, placement));
                         compensatioPaymentT = grossCompensatioPayment / totalServiceInmonth;
                         grossCompensation = compensatioPaymentT + placement.Salary;
                         Experience = TotalYearsOfExperienceWord(now, employee.HiredDate);
                         tax = (decimal)XAPI.IncomeTax.GetIncomeTax((float)placement.Salary);
                         taxOnMonthlySalaryCompensation = CalculateTaxOnMonthlySalaryAndComponsation(grossCompensation);
                         taxdiffernce = taxOnMonthlySalaryCompensation - tax;
-                        accTaxdiffernce = totalServiceInmonth * taxdiffernce;
-                        //netPay = CalculateNetPay(balance, placement.Salary, tax);
-                        netPay = grossCompensatioPayment - accTaxdiffernce;
+                        accTaxdiffernce = RoundSeveranceAmount(totalServiceInmonth * taxdiffernce);
+                        netPay = RoundSeveranceAmount(grossCompensatioPayment - accTaxdiffernce);
                         var payableDetail = db.SeverancePayableDetails
                            .FirstOrDefault(x => x.EmployeeId == employee.EmployeeId && x.SeverancePayableId == id);
                         if (payableDetail == null)
@@ -523,7 +503,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
                                 SeverancePayableId = id,
                                 EmployeeCode = employee.EmployeeCode,
                                 EmployeeId = employee.EmployeeId,
-                                Balance = balance,
+                                Balance = grossCompensatioPayment,
                                 BranchId = placement.BranchId,
                                 BusinessUnitId = placement.BusinessUnitId,
                                 OrgStructureId = placement.OrgStructureId,
@@ -541,12 +521,12 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
                                 TaxDifference = taxdiffernce,
                                 AccTaxDifference = accTaxdiffernce,
                                 NetPay = netPay,
-                                NoneTaxableTotal = balance,
+                                NoneTaxableTotal = grossCompensatioPayment,
                                 NumberOFYears = Experience,
                                 SpecialSalaryDeduction = 0,
                                 OrgBranchName = " ",
-                                TaxWithheldComTax = CalculateTaxWithheld(balance, placement.Salary, tax),
-                                TotalDeductions = CalculateDeductions(balance, placement.Salary, tax),
+                                TaxWithheldComTax = accTaxdiffernce,
+                                TotalDeductions = accTaxdiffernce,
                                 Remark = "this Severance is Generated On " + now.ToString("dd.MM.yyyy"),
                                 DateCreated = DateTime.Now.Date,
                                 CreatedBy = User.Identity.Name,
@@ -578,14 +558,14 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
                             payableDetail.TaxDifference = taxdiffernce;
                             payableDetail.AccTaxDifference = accTaxdiffernce;
                             payableDetail.NetPay = netPay;
-                            payableDetail.NoneTaxableTotal = balance;
+                            payableDetail.Balance = grossCompensatioPayment;
+                            payableDetail.NoneTaxableTotal = grossCompensatioPayment;
                             payableDetail.NumberOFYears = Experience;
                             payableDetail.SpecialSalaryDeduction = 0;
                             payableDetail.OrgBranchName = " ";
-                            payableDetail.TaxWithheldComTax = CalculateTaxWithheld(balance, placement.Salary, tax);
-                            payableDetail.TotalDeductions = CalculateDeductions(balance, placement.Salary, tax);
+                            payableDetail.TaxWithheldComTax = accTaxdiffernce;
+                            payableDetail.TotalDeductions = accTaxdiffernce;
                             payableDetail.Remark = "This Severance is regenerated on " + now.ToString("dd.MM.yyyy");
-                            payableDetail.TotalDeductions = CalculateDeductions(balance, placement.Salary, tax);
                             payableDetail.LastModified = DateTime.Now;
                             payableDetail.ModifiedBy = User.Identity.Name;
                             db.Entry(payableDetail).State = EntityState.Modified;
@@ -606,10 +586,6 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
             return ((decimal)((date - employee.HiredDate).TotalDays / 365.25)) > minExprerience;
         }
 
-        private decimal CalculateTotalYearsOfExperience(DateTime dateTo, DateTime hiredDate)
-        {
-            return (decimal)((dateTo - hiredDate).TotalDays / 365.25);
-        }
         //private string TotalYearsOfExperienceWord(DateTime dateTo, DateTime hiredDate)
         //{
         //    TimeSpan totalExperience = dateTo - hiredDate;
@@ -675,65 +651,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
             // Return values as a tuple
             return (years, months, days);
         }
-        private decimal TotalYears(DateTime dateTo, DateTime hiredDate)
-        {
-            TimeSpan totalExperience = dateTo - hiredDate;
 
-            int years = (int)(totalExperience.TotalDays / 365.25);
-            int remainingDaysAfterYears = (int)(totalExperience.TotalDays % 365);
-            int months = remainingDaysAfterYears / 30; // Approximate, assumes 30 days per month
-            int days = remainingDaysAfterYears % 30;
-
-            return years;
-        }
-
-
-        private decimal TotalMonths(DateTime dateTo, DateTime hiredDate)
-        {
-            TimeSpan totalExperience = dateTo - hiredDate;
-
-            int years = (int)(totalExperience.TotalDays / 365.25);
-            int remainingDaysAfterYears = (int)(totalExperience.TotalDays % 365);
-            int months = remainingDaysAfterYears / 30; // Approximate, assumes 30 days per month
-            int days = remainingDaysAfterYears % 30;
-
-            return months;
-        }
-
-
-        private int TotalDays(DateTime dateTo, DateTime hiredDate)
-        {
-            if (dateTo <= hiredDate)
-            {
-                // Return 0 if the end date is the same as or earlier than the hire date
-                return 0;
-            }
-
-            // Initialize total days
-            int totalDays = 0;
-
-            // Loop through each month from the hire date to the end date
-            DateTime current = hiredDate;
-            while (current < dateTo)
-            {
-                int daysInMonth = DateTime.DaysInMonth(current.Year, current.Month);
-
-                // If the current month extends beyond the end date, only count up to the end date
-                if (current.Year == dateTo.Year && current.Month == dateTo.Month)
-                {
-                    totalDays += (dateTo - current).Days;
-                    break;
-                }
-                else
-                {
-                    totalDays += daysInMonth - current.Day + 1; // Count remaining days in the current month
-                    current = current.AddMonths(1); // Move to the next month
-                    current = new DateTime(current.Year, current.Month, 1); // Reset to the 1st day of the new month
-                }
-            }
-
-            return totalDays;
-        }
 
 
         //private decimal TotalDays(DateTime dateTo, DateTime hiredDate)
@@ -788,21 +706,6 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
             }
 
             return totalMonths;
-        }
-
-        private decimal CalculateBalance(decimal totalYearsOfExperience,Placement placement  )
-        {
-            var setting = db.SeverancePayableSettings.FirstOrDefault(x => x.ResponsibilityLevel == placement.ResponsibilityLevel);
-            if(setting !=null &&setting.SalaryValue != 0)
-            {
-                return (1.0M / setting.SalaryValue) * (totalYearsOfExperience - 1) * placement.Salary + placement.Salary;
-
-            }
-            else
-            {
-                return (1.0M / 3) * (totalYearsOfExperience - 1) * placement.Salary + placement.Salary;
-
-            }
         }
 
 
@@ -919,16 +822,6 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
             return firstYearPayment + additionalPayment;
         }
 
-        private decimal CalculateNetPay(decimal balance, decimal salary, decimal tax)
-        {
-            return salary != 0 ? balance - (balance / salary) * tax : 0;
-        }
-
-        private decimal CalculateTaxWithheld(decimal balance, decimal salary, decimal tax)
-        {
-            return salary != 0 ? (balance / salary) * tax : 0;
-        }
-
         decimal CalculateTaxOnMonthlySalaryAndComponsation(decimal grossCompensation)
         {
             decimal tax;
@@ -993,11 +886,6 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Severance
             }
         }
 
-
-        private decimal CalculateDeductions(decimal balance, decimal salary, decimal tax)
-        {
-            return CalculateTaxWithheld(balance, salary, tax);
-        }
 
 
         #endregion

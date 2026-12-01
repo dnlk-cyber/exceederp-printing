@@ -811,8 +811,9 @@
 
     }
     function sendToFixedContribution(e) {
-        var row = $(e.target).closest("tr");
-        var grid = $("#DisciplineMeasuerByMoney_" + masterId).data("kendoGrid");
+        e.preventDefault();
+        var row = $(e.currentTarget).closest("tr");
+        var grid = this;
 
         if (!grid) {
             alert("Grid not found!");
@@ -834,12 +835,15 @@
         if (confirm("Are you sure you want to send to Fixed Contribution?")) {
             $.ajax({
                 url: '@Url.Action("SendToFixedContribution", "DisciplineMeasureByMoney", new { area= "HRM" })',
-                data: { id: childId },
+                data: $.extend({ id: childId }, sendForgery()),
                     type: 'POST',
                     cache: false,
                     success: function (result) {
                         alert(result.Message);
-                        $("#DisciplineMeasuerByMoney_" + masterId).data("kendoGrid").dataSource.read();
+                        if (result.Status === "Ok") grid.dataSource.read();
+                    },
+                    error: function () {
+                        alert("The disciplinary penalty could not be sent to Payroll.");
                     }
 
 

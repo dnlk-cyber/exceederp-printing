@@ -365,7 +365,7 @@ namespace ExceedERP.Web.Areas.FleetManagement.Controllers
                     JobOrder.DateCreated = DateTime.Now;
                     JobOrder.LabourCost = 0;
                     JobOrder.SpareCost = 0;
-                    JobOrder.IsExternal = Request.Source == JobRequestSource.ExternalVehicle ? true : false;
+                    JobOrder.IsExternal = Request.Source == JobRequestSource.ExternalVehicle_Or_Machine ? true : false;
                     JobOrder.DateIssued = DateTime.Now;
                     JobOrder.Type = string.Empty;
                     JobOrder.EquipmentNo = PlateNum;

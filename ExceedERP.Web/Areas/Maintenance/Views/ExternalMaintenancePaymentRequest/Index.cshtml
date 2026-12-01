@@ -12,15 +12,16 @@
                 .Name("grid")
                 .Columns(columns =>
                 {
+                    columns.Bound(c => c.ExternalMaintenancePaymenntrequestId).Title("Row No").Width(100);
                     columns.Bound(c => c.JobNum).Width(100);
-                    columns.ForeignKey(c => c.FleetId, (IEnumerable)ViewData["Fleet"], "Value", "Text").Width(120).Title("Plate No");
-            //columns.ForeignKey(c => c.MaintenanceCenterId, (IEnumerable)ViewData["MaintenanceCenter"], "Value", "Text").Title("maintenance Center");
-            columns.ForeignKey(c => c.MaintenanceCenterId, (IEnumerable)ViewData["MaintenanceCenter"], "Value", "Text").EditorTemplateName("MaintenanceCenterSelector").Title("Maintenance Center").Width(120);
-                    columns.ForeignKey(c => c.BranchId, (IEnumerable)ViewData["Branch"], "BranchId", "Name").Width(120).Title("Branch");
-                    columns.ForeignKey(c => c.BusinessUnitId, (IEnumerable)ViewData["BusinessUnit"], "Id", "Name").Width(120).Title("Business Unit");
-                    columns.Bound(c => c.EquipmentName).Width(100);
-                    columns.Bound(c => c.EnteranceDate).Width(100);
-                    columns.Bound(c => c.ExitDate).Width(100);
+                    //columns.ForeignKey(c => c.FleetId, (IEnumerable)ViewData["Fleet"], "Value", "Text").Width(120).Title("Plate No");
+                    columns.ForeignKey(c => c.MaintenanceCenterId, (IEnumerable)ViewData["MaintenanceCenter"], "Value", "Text").EditorTemplateName("MaintenanceCenterSelector").Title("Maintenance Center").Width(120);
+                    columns.ForeignKey(c => c.BranchId, (IEnumerable)ViewData["Branch"], "BranchId", "Name").EditorTemplateName("BranchEditor").Width(120).Title("Branch");
+                    columns.ForeignKey(c => c.BusinessUnitId, (IEnumerable)ViewData["BusinessUnit"], "Id", "Name").EditorTemplateName("BusinessUnitEditor").Width(120).Title("Business Unit");
+                    //columns.Bound(c => c.EquipmentName).Width(100);
+                    //columns.Bound(c => c.EnteranceDate).Width(100);
+
+                    //columns.Bound(c => c.ExitDate).Width(100);
                     columns.Bound(c => c.TotalAmount).Title("Total Amount").Width(100);
                     columns.Bound(c => c.AmountDue).Title("Amount Due").Width(100);
                     columns.Command(command =>
@@ -49,12 +50,13 @@
                     {
                         m.Id(p => p.ExternalMaintenancePaymenntrequestId);
                         m.Field(f => f.JobNum).Editable(false);
-                        m.Field(f => f.BranchId).Editable(false);
-                        m.Field(f => f.BusinessUnitId).Editable(false);
+                        m.Field(f => f.ExternalMaintenancePaymenntrequestId).Editable(false);
+                        //m.Field(f => f.BranchId).Editable(false);
+                        //m.Field(f => f.BusinessUnitId).Editable(false);
                         m.Field(f => f.FleetId).Editable(false);
                         m.Field(f => f.EnteranceDate).Editable(false);
                         m.Field(f => f.ExitDate).Editable(false);
-                        m.Field(f => f.EquipmentName).Editable(false);
+                        //m.Field(f => f.EquipmentName).Editable(false);
                         m.Field(f => f.TotalAmount).Editable(false);
                         m.Field(f => f.AmountDue).Editable(false);
                     })
@@ -104,8 +106,8 @@
         </div>
     </text>);
 
-                    itemn.Add().Text("Payment Detail")
-                         .Content(@<text>@Detail()</text>);
+                    @*itemn.Add().Text("Payment Detail")
+                         .Content(@<text>@Detail()</text>);*@
                     itemn.Add().Text("Service Center Jobs")
                          .Content(@<text>@ExternalRequestJob()</text>);
           itemn.Add().Text("Validation").Content(@<text>
@@ -228,14 +230,15 @@
                        .Columns(columns =>
                        {
                            columns.Bound(c => c.CostType).Width(100);
+                           columns.Bound(c => c.CostCategory).EditorTemplateName("CostCategoryTemplate").Width(100);
                            columns.Bound(c => c.Date).Width(100);
                            columns.Bound(c => c.Quantity).Width(100);
                            columns.Bound(c => c.UnitPrice).Width(100);
                            columns.Bound(c => c.SubTotal).Width(100);
                            columns.ForeignKey(c => c.GlTaxRateId, (IEnumerable)ViewData["GlTaxRate"], "Value", "Text").Width(120);
                            columns.Bound(c => c.Total).Width(100);
-               //columns.Command(command => { command.Edit(); command.Destroy(); }).Width(250);
-           })
+                           //columns.Command(command => { command.Edit(); command.Destroy(); }).Width(250);
+                       })
                        //.ToolBar(commands => commands.Create())
                        //.Editable(editable =>
                        //{
@@ -257,15 +260,12 @@
 }
 @helper Detail()
 {
-    @*<a href='@Url.Action("OutSourcedMaintenancePaymentRequest", "MaintenanceReport")/#=ExternalMaintenancePaymenntrequestId#'
-        title="Print" target="_blank">
-            <i class="fa fa-print fa-2x"></i>
-        </a>*@
     @(Html.Kendo().Grid<ExceedERP.Core.Domain.Maintenance.ExternalMaintenancePaymentRequestDetail>()
                                                                                         .Name("grid_#=ExternalMaintenancePaymenntrequestId#")
                                                                                         .Columns(columns =>
                                                                                         {
                                                                                             columns.Bound(c => c.CostType).Width(100);
+                                                                                            columns.Bound(c => c.CostCategory).EditorTemplateName("CostCategoryTemplate").Width(100);
                                                                                             columns.Bound(c => c.Date).Width(100);
                                                                                             columns.Bound(c => c.Quantity).Width(100);
                                                                                             columns.Bound(c => c.UnitPrice).Width(100);

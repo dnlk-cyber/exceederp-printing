@@ -72,6 +72,7 @@
     {
         events.DetailExpand("onDetailExpandUser");
         events.DataBound("onDataBound");
+        events.BeforeEdit("preventLockedLeaveRequestEdit");
         events.Edit("onEdit");
         events.Save("GetDate");
     })

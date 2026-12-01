@@ -273,41 +273,26 @@
 </script>
 <script>
     function GetNoOfShouldbe() {
-        $("#NoOfShouldBeStaff").val(0);
-        var WorkUnit = $("#OrgStructureId").data("kendoDropDownList");
-        var workunit = WorkUnit.value();
-        var JobTitle = $("#LookupId").data("kendoDropDownList");
-        var jobtitle = JobTitle.value();
-        var Branch = $("#BranchId").data("kendoDropDownList");
-        var branch = Branch.value();
+        var workunit = $("#OrgStructureId").val();
+        var jobtitle = $("#LookupId").val();
+        var branch = $("#BranchId").val();
 
-        if (workunit.length !== 0 && jobtitle.length !== 0 && branch.length !== 0)
-        {
+        if (!workunit || !jobtitle || !branch) return;
 
         $.ajax({
             url: '@Url.Action("GetNoofShouldBe", "RecruitmentRequest")',
-
             data: { workunit: workunit, jobtitle: jobtitle, branch: branch },
             type: 'POST',
             cache: false,
             success: function (result) {
-                r = result;
+                if (workunit !== $("#OrgStructureId").val() || jobtitle !== $("#LookupId").val() || branch !== $("#BranchId").val()) return;
 
-                var s = r.split(/-/);
-
-                $("#NoOfShouldBeStaff").val(s[0]).trigger("change");
-                $("#NoOfCurrentStaff").val(s[1]).trigger("change");
-                $("#NoOfVaccantPostion").val(s[2]).trigger("change");
-
-
-                //$("#NoOfShouldBeStaff").val(r);
-        }
-
-
-
+                var counts = result.split("-");
+                $("#NoOfShouldBeStaff").val(counts[0]);
+                $("#NoOfCurrentStaff").val(counts[1]);
+                $("#NoOfVaccantPostion").val(counts[2]).trigger("change");
+            }
         });
-
-    }
     }
 
 </script>

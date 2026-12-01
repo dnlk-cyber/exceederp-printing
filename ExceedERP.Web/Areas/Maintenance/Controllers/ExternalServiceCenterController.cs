@@ -129,6 +129,64 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                 Value = s.GLTaxRateID,
                 Text = s.TaxName
             }).ToList();
+            ViewData["Customer"] = db.OrganizationCustomers.ToList();
+            ViewData["Employee"] = db.Person_Employee.Select(
+                i => new
+                {
+                    Name = i.FirstNameEnglish + " " + i.MiddleNameEnglish + " " + i.LastNameEnglish,
+                    Code = i.EmployeeId
+                }).ToList();
+           
+            string ECWCSetting = "";
+            var ECWCStatus = db.RequestToInspections.FirstOrDefault();
+            if (ECWCStatus != null && ECWCStatus.Remark == "ECWC")
+            {
+                ECWCSetting = "ECWC";
+            }
+            ViewData["ECWCSetting"] = ECWCSetting;
+
+            ViewData["category"] = CacheData.GetEquipmentIdentityCaches().Select(
+ i => new
+ {
+     Name = i.Name,
+     Id = i.Id
+ }).AsQueryable();
+            var equitsCats = CacheData.GetEquipmentIdentityCaches().Select(
+     i => new
+     {
+         Name = i.Name,
+         Id = i.Id
+     }).AsQueryable();
+            var equipSubCats = CacheData.GetEquipmentTypeCaches().Select(
+        i => new
+        {
+            Name = i.Name,
+            Id = i.Id
+        }).AsQueryable();
+            var equipSubCatNames = CacheData.GetEquipmentNameCaches().Select(
+        i => new
+        {
+            Name = i.Name,
+            Id = i.Id
+        }).AsQueryable();
+            var assets = db.AssetRegistrations.Select(s => new
+            {
+                Id = s.AssetRegistrationId,
+                Name = s.Name
+            }).AsQueryable();
+
+            var branch = CacheData.GetBranchCaches().Select(s => new
+            {
+                Id = s.Id,
+                Name = s.Name
+            }).AsQueryable();
+            ViewData["EquipmentCategorys"] = equitsCats;
+            ViewData["EquipmentSubCategorys"] = equipSubCats;
+            ViewData["EquipmentNames"] = equipSubCatNames;
+            ViewData["FixedAssets"] = assets;
+            ViewData["VehicleParts"] = db.VehiclePart.AsQueryable();
+            ViewData["VehiclePartDamageType"] = db.VehiclePartDamageType.AsQueryable();
+            ViewData["Branch"] = branch;
             return View();
         }
 

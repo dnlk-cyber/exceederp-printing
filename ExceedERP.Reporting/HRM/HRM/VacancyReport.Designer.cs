@@ -310,7 +310,7 @@ namespace ExceedERP.Reporting.HRM.HRM
             // 
             // vacacncyobjectDataSource
             // 
-            this.vacacncyobjectDataSource.DataMember = "GetVacancy";
+            this.vacacncyobjectDataSource.DataMember = "GetVacancies";
             this.vacacncyobjectDataSource.DataSource = typeof(ExceedERP.Reporting.HRM.HRM.HRMObjectDataSource.VacancyObjectDataSource);
             this.vacacncyobjectDataSource.Name = "vacacncyobjectDataSource";
             this.vacacncyobjectDataSource.Parameters.AddRange(new Telerik.Reporting.ObjectDataSourceParameter[] {
@@ -362,6 +362,7 @@ namespace ExceedERP.Reporting.HRM.HRM
             this.PageSettings.PaperKind = System.Drawing.Printing.PaperKind.Letter;
             reportParameter1.AllowNull = true;
             reportParameter1.Name = "id";
+            reportParameter1.Type = Telerik.Reporting.ReportParameterType.String;
             reportParameter2.AllowNull = true;
             reportParameter2.Name = "FormNumber";
             reportParameter3.AllowNull = true;

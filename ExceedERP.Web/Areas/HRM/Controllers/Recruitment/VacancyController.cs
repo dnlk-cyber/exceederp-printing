@@ -39,7 +39,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
             PopulateViewData();
             return View();
         }
-        public ActionResult VaccancyPrintOut(int id)
+        public ActionResult VaccancyPrintOut(string id)
         {
             ViewBag.id = id;
             HRMIsoDocumentHelper.GetIsoDocumentInfo(Modules.HRM, HRMModuleReportType.Vacancy_For_Media, out string title, out string number);
@@ -356,16 +356,9 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
         [AuthorizeRoles(HrmConstants.HRRecruitmentUser)]
         [AcceptVerbs(HttpVerbs.Post)]
 
-        public ActionResult VaccancyPlans_Create([DataSourceRequest]DataSourceRequest request, Vacancy vaccancyPlan)
+        public ActionResult VaccancyPlans_Create([DataSourceRequest]DataSourceRequest request, Vacancy vaccancyPlan, string additionalPositions = null)
         {
             ModelState.Clear();
-
-            #region Id Generate
-
-            string id = HrHelper.GenerateVacancyCode(vaccancyPlan);
-
-            #endregion
-
 
             bool datePreference = HrHelper.GetDatePreference();
             if (datePreference)
@@ -384,13 +377,6 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                 vaccancyPlan.FromVacAm = XAPI.EthiopicDateTime.GetEthiopicDate(vaccancyPlan.From.Day, vaccancyPlan.From.Month, vaccancyPlan.From.Year);
                 vaccancyPlan.ToVacAm = XAPI.EthiopicDateTime.GetEthiopicDate(vaccancyPlan.To.Day, vaccancyPlan.To.Month, vaccancyPlan.To.Year);
             }
-            var vacCheck = db.VaccancyPlans.FirstOrDefault(x => x.BranchId == vaccancyPlan.BranchId && x.To >= vaccancyPlan.From && x.IsActive && x.Department == vaccancyPlan.Department && x.JobTitle == vaccancyPlan.JobTitle);
-            if (vacCheck != null)
-            {
-                ModelState.AddModelError("", "This vacancy is Posted Before If You Need To Post Again You should close Previos Post First");
-                return Json(new[] { vaccancyPlan }.ToDataSourceResult(request, ModelState));
-
-            }
             if (vaccancyPlan.From > vaccancyPlan.To)
             {
                 ModelState.AddModelError("", "Please Check the date range, Start date must be less or equal to End date!!");
@@ -398,64 +384,123 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
 
             }
 
-            var checkExistance = db.VaccancyPlans.FirstOrDefault(x => x.VaccancyCode == id && x.RecruSource == vaccancyPlan.RecruSource);
-
-            if (checkExistance != null)
+            var positions = new List<VacancyPosition>
             {
-                id = checkExistance.VaccancyCode + "" + DateTime.Now.Day.ToString();
-            }
-
-            if (ModelState.IsValid)
-            {
-                var entity = new Vacancy
+                new VacancyPosition
                 {
-                    VaccancyCode = id,
-                    StepId = vaccancyPlan.StepId,
-                    RankId = vaccancyPlan.RankId,
-                    RecruitmentPlanId = vaccancyPlan.RecruitmentPlanId,
-                    From = vaccancyPlan.From,
-                    BranchId = vaccancyPlan.BranchId,
-                    To = vaccancyPlan.To,
-                    IsActive = true,
-                    //  IsComplete = false,
-                    RecruSource = vaccancyPlan.RecruSource,
-                    Remark = vaccancyPlan.Remark,
-                    ReportsTo = vaccancyPlan.ReportsTo,
-                    DateCreated = DateTime.Now,
-                    LastModified = vaccancyPlan.LastModified,
-                    CreatedBy = User.Identity.Name,
-                    ModifiedBy = vaccancyPlan.ModifiedBy,
-                    FromVacAm = vaccancyPlan.FromVacAm,
-                    ToVacAm = vaccancyPlan.ToVacAm,
-                    VacancyType = vaccancyPlan.VacancyType,
-                    OrgBranchName = UserInformationHelper.GetUserDefaultBranch(User.Identity.Name),
                     JobTitle = vaccancyPlan.JobTitle,
-                    Department = vaccancyPlan.Department,
-                    NoOfVacant = vaccancyPlan.NoOfVacant,
-                    Salary = vaccancyPlan.Salary,
-                    InterviewSchedule = vaccancyPlan.InterviewSchedule,
-                    WrittenExamSchedule = vaccancyPlan.WrittenExamSchedule,
-                    Location = vaccancyPlan.Location,
-                    ExperienceLevel = vaccancyPlan.ExperienceLevel,
-                    JobRequirement = vaccancyPlan.JobRequirement,
-                    Responsibility = vaccancyPlan.Responsibility,
-                    TotalYearOfExperience = vaccancyPlan.TotalYearOfExperience,
-                    EthioJobsCode = vaccancyPlan.EthioJobsCode,
-                    //Language = vaccancyPlan.Language,
-                    // CurrentStatusTracking = vaccancyPlan.CurrentStatusTracking,
-                    Gender = vaccancyPlan.Gender
-
-                };
-
-                db.VaccancyPlans.Add(entity);
-                db.SaveChanges();
-                vaccancyPlan.VacancyId = entity.VacancyId;
-
-             
+                    ExperienceYears = vaccancyPlan.TotalYearOfExperience,
+                    Headcount = vaccancyPlan.NoOfVacant
+                }
+            };
+            if (!string.IsNullOrWhiteSpace(additionalPositions))
+            {
+                try
+                {
+                    positions.AddRange(Newtonsoft.Json.JsonConvert.DeserializeObject<List<VacancyPosition>>(additionalPositions)
+                        ?? new List<VacancyPosition>());
+                }
+                catch (Newtonsoft.Json.JsonException)
+                {
+                    ModelState.AddModelError("", "The additional vacancy positions could not be read.");
+                    return Json(new[] { vaccancyPlan }.ToDataSourceResult(request, ModelState));
+                }
             }
 
+            if (positions.Any(x => x == null || x.JobTitle <= 0 || x.ExperienceYears < 0 || x.Headcount <= 0))
+            {
+                ModelState.AddModelError("", "Enter a job title, nonnegative experience in years, and positive headcount for every position.");
+                return Json(new[] { vaccancyPlan }.ToDataSourceResult(request, ModelState));
+            }
 
-            return Json(new[] { vaccancyPlan }.ToDataSourceResult(request, ModelState));
+            var titleIds = positions.Select(x => x.JobTitle).Distinct().ToList();
+            if (titleIds.Count != positions.Count || db.ExperienceJobTitles
+                .Where(x => titleIds.Contains(x.LookupId)).Select(x => x.LookupId).Distinct().Count() != titleIds.Count)
+            {
+                ModelState.AddModelError("", "Select a different configured job title for each position.");
+                return Json(new[] { vaccancyPlan }.ToDataSourceResult(request, ModelState));
+            }
+
+            var defaultBranch = UserInformationHelper.GetUserDefaultBranch(User.Identity.Name);
+            var created = new List<Vacancy>();
+            using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
+            {
+                if (db.VaccancyPlans.Any(x => x.BranchId == vaccancyPlan.BranchId && x.To >= vaccancyPlan.From &&
+                    x.IsActive && x.Department == vaccancyPlan.Department && titleIds.Contains(x.JobTitle)))
+                {
+                    ModelState.AddModelError("", "One of these job titles already has an active vacancy for this location and work unit.");
+                    return Json(new[] { vaccancyPlan }.ToDataSourceResult(request, ModelState));
+                }
+
+                var codes = db.VaccancyPlans.Where(x => x.VacancyType == vaccancyPlan.VacancyType)
+                    .Select(x => x.VaccancyCode).ToList();
+                var number = codes.Select(GetVacancySequence).DefaultIfEmpty().Max();
+                var source = vaccancyPlan.RecruSource == RecruitmentSource.EXTERNAL ? "Ext" : "Int";
+                var type = vaccancyPlan.VacancyType == VacancyType.CONTRACT ? "CO" : "PE";
+                foreach (var position in positions)
+                {
+                    var entity = new Vacancy
+                    {
+                        VaccancyCode = $"{source}-{type}-{++number}-{DateTime.Now.Year}",
+                        StepId = vaccancyPlan.StepId,
+                        RankId = vaccancyPlan.RankId,
+                        RecruitmentPlanId = position.JobTitle == vaccancyPlan.JobTitle ? vaccancyPlan.RecruitmentPlanId : 0,
+                        From = vaccancyPlan.From,
+                        BranchId = vaccancyPlan.BranchId,
+                        To = vaccancyPlan.To,
+                        IsActive = true,
+                        RecruSource = vaccancyPlan.RecruSource,
+                        Remark = vaccancyPlan.Remark,
+                        ReportsTo = vaccancyPlan.ReportsTo,
+                        DateCreated = DateTime.Now,
+                        LastModified = vaccancyPlan.LastModified,
+                        CreatedBy = User.Identity.Name,
+                        ModifiedBy = vaccancyPlan.ModifiedBy,
+                        FromVacAm = vaccancyPlan.FromVacAm,
+                        ToVacAm = vaccancyPlan.ToVacAm,
+                        VacancyType = vaccancyPlan.VacancyType,
+                        OrgBranchName = defaultBranch,
+                        JobTitle = position.JobTitle,
+                        Department = vaccancyPlan.Department,
+                        NoOfVacant = position.Headcount,
+                        Salary = vaccancyPlan.Salary,
+                        InterviewSchedule = vaccancyPlan.InterviewSchedule,
+                        WrittenExamSchedule = vaccancyPlan.WrittenExamSchedule,
+                        Location = vaccancyPlan.Location,
+                        ExperienceLevel = vaccancyPlan.ExperienceLevel,
+                        JobRequirement = vaccancyPlan.JobRequirement,
+                        Responsibility = vaccancyPlan.Responsibility,
+                        TotalYearOfExperience = position.ExperienceYears,
+                        EthioJobsCode = vaccancyPlan.EthioJobsCode,
+                        Gender = vaccancyPlan.Gender
+                    };
+
+                    created.Add(entity);
+                }
+
+                db.VaccancyPlans.AddRange(created);
+                db.SaveChanges();
+                transaction.Commit();
+            }
+
+            vaccancyPlan.VacancyId = created[0].VacancyId;
+            vaccancyPlan.VaccancyCode = created[0].VaccancyCode;
+            vaccancyPlan.IsActive = true;
+            var result = new[] { vaccancyPlan }.ToDataSourceResult(request, ModelState);
+            return Json(new { result.Data, result.Total, result.Errors, VacancyIds = created.Select(x => x.VacancyId).ToArray() });
+        }
+
+        private static int GetVacancySequence(string code)
+        {
+            var parts = (code ?? "").Split('-');
+            return parts.Length >= 4 && int.TryParse(parts[2], out var sequence) ? sequence : 0;
+        }
+
+        private sealed class VacancyPosition
+        {
+            public int JobTitle { get; set; }
+            public int ExperienceYears { get; set; }
+            public int Headcount { get; set; }
         }
 
         [AuthorizeRoles(HrmConstants.HRRecruitmentUser)]
@@ -547,57 +592,46 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
         public ActionResult VaccancyPlans_Destroy([DataSourceRequest]DataSourceRequest request, Vacancy vaccancyPlan)
         {
             ModelState.Clear();
-            var checkVac = db.VaccancyPlans.FirstOrDefault(x => x.VacancyId == vaccancyPlan.VacancyId && !x.IsActive);
-            if (checkVac != null)
+            var vacancyId = vaccancyPlan.VacancyId;
+            Vacancy vacancy;
+            using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
             {
-                ModelState.AddModelError("", "you can't delete closed vacancy");
+                vacancy = db.VaccancyPlans.Find(vacancyId);
+                if (vacancy == null)
+                {
+                    ModelState.AddModelError("", "Vacancy not found.");
+                }
+                else if (!vacancy.IsActive || vacancy.Isposted)
+                {
+                    ModelState.AddModelError("", "Only open, unposted vacancies can be deleted.");
+                }
+                else if (db.ApplicantRegistration.Any(x => x.VacancyId == vacancyId || x.VacancyCode == vacancy.VaccancyCode) ||
+                         db.ApplicantDetails.Any(x => x.VacancyCode == vacancy.VaccancyCode) ||
+                         db.ApplicantionFormes.Any(x => x.VacancyId == vacancyId) ||
+                         db.InternalApplicants.Any(x => x.VacancyCode == vacancy.VaccancyCode) ||
+                         db.Committees.Any(x => x.VaccancyCode == vacancy.VaccancyCode) ||
+                         db.ApplicantScreenResults.Any(x => x.VacancyId == vacancyId) ||
+                         db.InternalApplicantScreeningResults.Any(x => x.VacancyId == vacancyId) ||
+                         db.RecruitmentVacancy.Any(x => x.VacancyId == vacancyId) ||
+                         db.RecruitmentApplicantPassSettings.Any(x => x.VacancyId == vacancyId) ||
+                         db.ScreeningSettings.Any(x => x.VacancyId == vacancyId) ||
+                         db.RecruitmetnInterviewerPerseons.Any(x => x.VacancyId == vacancyId) ||
+                         db.VacancyDetails.Any(x => x.VacancyId == vacancyId) ||
+                         db.VacancyLanguages.Any(x => x.VacancyId == vacancyId))
+                {
+                    ModelState.AddModelError("", "This vacancy has linked recruitment records and cannot be deleted.");
+                }
+                else
+                {
+                    db.VaccancyPlans.Remove(vacancy);
+                    db.SaveChanges();
+                    transaction.Commit();
+                }
             }
+
             if (ModelState.IsValid)
             {
-                var entity = new Vacancy
-                {
-                    VacancyId = vaccancyPlan.VacancyId,
-                    VaccancyCode = vaccancyPlan.VaccancyCode,
-                    RecruitmentPlanId = vaccancyPlan.RecruitmentPlanId,
-                    From = vaccancyPlan.From,
-                    BranchId = vaccancyPlan.BranchId,
-                    ReportsTo = vaccancyPlan.ReportsTo,
-                    To = vaccancyPlan.To,
-                    IsActive = vaccancyPlan.IsActive,
-                    Remark = vaccancyPlan.Remark,
-                    RecruSource = vaccancyPlan.RecruSource,
-                    DateCreated = vaccancyPlan.DateCreated,
-                    LastModified = vaccancyPlan.LastModified,
-                    CreatedBy = vaccancyPlan.CreatedBy,
-                    ModifiedBy = vaccancyPlan.ModifiedBy,
-                    FromVacAm = vaccancyPlan.FromVacAm,
-                    ToVacAm = vaccancyPlan.ToVacAm,
-                    VacancyType = vaccancyPlan.VacancyType,
-                    OrgBranchName = vaccancyPlan.OrgBranchName,
-                    JobTitle = vaccancyPlan.JobTitle,
-                    Department = vaccancyPlan.Department,
-                    NoOfVacant = vaccancyPlan.NoOfVacant,
-                    Salary = vaccancyPlan.Salary,
-                    InterviewSchedule = vaccancyPlan.InterviewSchedule,
-                    WrittenExamSchedule = vaccancyPlan.WrittenExamSchedule,
-                    Location = vaccancyPlan.Location,
-                    ExperienceLevel = vaccancyPlan.ExperienceLevel,
-                    RankId = vaccancyPlan.RankId,
-                    StepId = vaccancyPlan.StepId,
-                    JobRequirement = vaccancyPlan.JobRequirement,
-                    Responsibility = vaccancyPlan.Responsibility,
-                    TotalYearOfExperience = vaccancyPlan.TotalYearOfExperience,
-                    EthioJobsCode = vaccancyPlan.EthioJobsCode,
-                    Gender = vaccancyPlan.Gender,
-
-                };
-                #region delete log
-                UserHelper.DeleteLog(Request.UserHostAddress, "Delete", "Success", User.Identity.Name, "Deleted vacancy of vacancy code " + vaccancyPlan.VaccancyCode);
-                #endregion
-                db.VaccancyPlans.Attach(entity);
-                db.VaccancyPlans.Remove(entity);
-                db.SaveChanges();
-
+                UserHelper.DeleteLog(Request.UserHostAddress, "Delete", "Success", User.Identity.Name, "Deleted vacancy of vacancy code " + vacancy.VaccancyCode);
             }
 
             return Json(new[] { vaccancyPlan }.ToDataSourceResult(request, ModelState));

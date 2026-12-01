@@ -3593,7 +3593,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers
                 return Json(new object[0], JsonRequestBehavior.AllowGet);
 
             var workUnits = ApplicationVacancy.WorkUnits(db, vacancy).OrderBy(x => x.Name)
-                .Select(x => new { x.OrgStructureId, x.Name }).ToList();
+                .Select(x => new { vacancy.VacancyId, x.OrgStructureId, x.Name }).ToList();
             return Json(workUnits, JsonRequestBehavior.AllowGet);
         }
         public JsonResult GetDepartmentsByBranchFromManPowerPlanning(int branchId, int businessUnitId, string searchText)

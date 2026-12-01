@@ -70,6 +70,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers.WorkFlows
                         {
                             UnitPrice = ExternalPayment.UnitPrice,
                             CostType = ExternalPayment.CostType,
+                            CostCategory = ExternalPayment.CostCategory,
                             Date = ExternalPayment.Date,
                             Quantity = ExternalPayment.Quantity,
                             SubTotal = ExternalPayment.SubTotal,

@@ -40,9 +40,9 @@ namespace ExceedERP.Reporting.Maintenance.DataSource
                     {
                         model.PlateNo = jobRequest.LicensePlate;
                         model.EnteredDate = jobRequest.DateCreated?.ToString("yyyy-MM-dd");
-                        if (jobRequest.Source == JobRequestSource.CompanyVehicle)
+                        if (jobRequest.Source == JobRequestSource.CompanyVehicle_Or_Machine)
                         {
-                            model.Owner = JobRequestSource.CompanyVehicle.ToString();
+                            model.Owner = JobRequestSource.CompanyVehicle_Or_Machine.ToString();
                             var asset = db.AssetRegistrations.Where(q => q.PlateNo == jobRequest.LicensePlate).FirstOrDefault();
                             if (asset != null)
                             {

@@ -11,7 +11,7 @@
             .DataValueField("VacancyId")
             .Filter("contains")
             .HtmlAttributes(new { style = "width: 100%" })
-            .Events(events => events.Change("showApplicationVacancy").DataBound("showApplicationVacancy"))
+            .Events(events => events.Change("showApplicationVacancy").DataBound("showApplicationVacancy").Cascade("showApplicationVacancy"))
             .DataSource(source => source.Read(read => read.Action("GetVacancyCodeForInternalApplicant", "HRMDataProvider", new { area = "HRM" }))))
         @Html.ValidationMessageFor(model => model.VacancyId)
     </div>
@@ -24,6 +24,7 @@
             .DataValueField("OrgStructureId")
             .CascadeFrom("VacancyId")
             .AutoBind(false)
+            .Events(events => events.DataBound("selectOnlyApplicationWorkUnit"))
             .HtmlAttributes(new { style = "width: 100%" })
             .DataSource(source => source
                 .Read(read => read.Action("GetDepartmentsByVacancy", "HRMDataProvider", new { area = "HRM" }).Data("applicationWorkUnitParameters"))

@@ -57,23 +57,21 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
         public string PassOrFail(int applicantScreeningId, int vacancyId)
         {
             var screening = db.ApplicantScreenings.Find(applicantScreeningId);
-            return screening == null ? "Fail" : PassOrFail(db, screening, vacancyId, GetTotalResult(applicantScreeningId));
+            return screening == null ? "Fail" : PassOrFail(db, applicantScreeningId, vacancyId, GetTotalResult(applicantScreeningId));
         }
 
-        internal static string PassOrFail(ExceedDbContext context, ApplicantScreening screening, int vacancyId, decimal total)
+        internal static string PassOrFail(ExceedDbContext context, int applicantScreeningId, int vacancyId, decimal total)
         {
-            if (screening.Status == "Fail")
-                return "Fail";
+            var passSetting = context.RecruitmentApplicantPassSettings.FirstOrDefault(x => x.VacancyId == vacancyId);
+            var examMaximum = context.ApplicantExamResult
+                .Where(x => x.ApplicantScreeningId == applicantScreeningId)
+                .Sum(x => (decimal?)x.SettingValue) ?? 0;
 
-            var passScore = context.RecruitmentApplicantPassSettings
-                .Where(x => x.VacancyId == vacancyId)
-                .Select(x => (double?)x.PassScore)
-                .FirstOrDefault();
-
-            if (!passScore.HasValue)
+            var passed = passSetting?.MeetsPassScore(total, examMaximum);
+            if (!passed.HasValue)
                 return "Check Pass Setting";
 
-            return (double)total >= passScore.Value ? "Pass" : "Fail";
+            return passed.Value ? "Pass" : "Fail";
         }
 
         public int GetVacancyId(int applicantScreenResultId)
@@ -106,8 +104,9 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                     screening.Sex,
                     screening.Address,
                     screening.IsProfileGenerated,
+                    CanGenerateProfile = screening.Status != "Fail",
                     TotalResult = total,
-                    PassOrFail = PassOrFail(db, screening, vacancyId, total)
+                    PassOrFail = PassOrFail(db, screening.ApplicantScreeningId, vacancyId, total)
                 };
             });
 
@@ -425,29 +424,29 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                     .Select(x => x.ExperienceJobTitleId)
                     .ToList();
 
-                var applicantReg = db.ApplicantRegistration.FirstOrDefault(x => x.VacancyId == screening.VacancyId);
-                if (applicantReg == null)
-                    return Json(new { status = "Fail", message = "No such applicant registration" }, JsonRequestBehavior.AllowGet);
-
-                // 1. Get ALL registered applicants without filtering out any up front
-                var applicants = db.ApplicantDetails
-                    .Where(x => x.ApplicantRegistrationId == applicantReg.ApplicantRegistrationId)
-                    .ToList();
-
-                if (!applicants.Any())
-                    return Json(new { status = "Fail", message = "No applicants found for this vacancy" }, JsonRequestBehavior.AllowGet);
-
-                var vacancyLanguages = db.VacancyLanguages
-                    .Where(x => x.VacancyId == vacancyId && x.IsRequired)
-                    .Select(x => x.LanguageName.Trim().ToLower())
-                    .ToList();
-
-                var examSettings = ApplicantExamResultController.GetExternalExamSettings(db);
-                if (examSettings.Count == 0)
-                    return Json(new { status = "Fail", message = "Configure at least one external exam type before generating results." });
-
                 using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
                 {
+                    var applicantReg = db.ApplicantRegistration.FirstOrDefault(x => x.VacancyId == screening.VacancyId);
+                    if (applicantReg == null)
+                        return Json(new { status = "Fail", message = "No such applicant registration" }, JsonRequestBehavior.AllowGet);
+
+                    // 1. Get ALL registered applicants without filtering out any up front
+                    var applicants = db.ApplicantDetails
+                        .Where(x => x.ApplicantRegistrationId == applicantReg.ApplicantRegistrationId)
+                        .ToList();
+
+                    if (!applicants.Any())
+                        return Json(new { status = "Fail", message = "No applicants found for this vacancy" }, JsonRequestBehavior.AllowGet);
+
+                    var vacancyLanguages = db.VacancyLanguages
+                        .Where(x => x.VacancyId == vacancyId && x.IsRequired)
+                        .Select(x => x.LanguageName.Trim().ToLower())
+                        .ToList();
+
+                    var examSettings = ApplicantExamResultController.GetExternalExamSettings(db);
+                    if (examSettings.Count == 0)
+                        return Json(new { status = "Fail", message = "Configure at least one external exam type before generating results." });
+
                     var screenResult = db.ApplicantScreenResults.FirstOrDefault(x => x.VacancyId == screening.VacancyId);
                     if (screenResult == null)
                     {
@@ -596,7 +595,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
             }
 
             var vacancyId = GetVacancyId(applicantScreening.ApplicantScreenResultId);
-            if (PassOrFail(db, applicantScreening, vacancyId, GetTotalResult(applicantScreeningId)) != "Pass")
+            if (applicantScreening.Status == "Fail" ||
+                PassOrFail(db, applicantScreeningId, vacancyId, GetTotalResult(applicantScreeningId)) != "Pass")
             {
                 return Json(new { Status = "FAIL", Message = "Only applicants who pass screening and the configured score threshold can generate a profile." });
             }

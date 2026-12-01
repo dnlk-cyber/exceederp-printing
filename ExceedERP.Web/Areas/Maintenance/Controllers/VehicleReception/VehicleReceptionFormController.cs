@@ -130,6 +130,40 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
 
             return Json(result);
         }
+        public ActionResult VehicleReceptionFormExternalMaintenance_Read([DataSourceRequest]DataSourceRequest request,Guid id)
+        {
+            var serviceCenterJob = db.ServiceCenterJob.FirstOrDefault(x => x.ServiceCenterJobId == id);
+            var jobOrder = db.JobOrder.FirstOrDefault(x => x.JobOrderID == serviceCenterJob.JobOrderID);
+            var jobRequest = db.JobRequest.FirstOrDefault(x => x.Num == jobOrder.Referance);
+
+            var vehiclereceptionform = db.VehicleReceptionForm.Where(x => x.ReferenceNumber == jobRequest.Num.ToString());
+            DataSourceResult result = vehiclereceptionform.ToDataSourceResult(request, vehicleReceptionForm => new {
+                VehicleReceptionFormId = vehicleReceptionForm.VehicleReceptionFormId,
+                Source= vehicleReceptionForm.Source,
+                CustomerId = vehicleReceptionForm.CustomerId,
+                VehicleCategoryId = vehicleReceptionForm.VehicleCategoryId,
+                RecipientId = vehicleReceptionForm.RecipientId,
+                TechnicianAssignedId = vehicleReceptionForm.TechnicianAssignedId,
+                PlateNo = vehicleReceptionForm.PlateNo,
+                VehicleType = vehicleReceptionForm.VehicleType,
+                VehicleModel = vehicleReceptionForm.VehicleModel,
+                Mileage = vehicleReceptionForm.Mileage,
+                Fuel = vehicleReceptionForm.Fuel,
+                Remark = vehicleReceptionForm.Remark,
+                DateCreated = vehicleReceptionForm.DateCreated,
+                ReferenceNumber = vehicleReceptionForm.ReferenceNumber,
+                LastModified = vehicleReceptionForm.LastModified,
+                CreatedBy = vehicleReceptionForm.CreatedBy,
+                ModifiedBy = vehicleReceptionForm.ModifiedBy,
+                FromRequest=vehicleReceptionForm.FromRequest,
+                IsSendForApproval = vehicleReceptionForm.IsSendForApproval,
+                OnlineApprovedTime = vehicleReceptionForm.OnlineApprovedTime,
+                SendForApprovalTime = vehicleReceptionForm.SendForApprovalTime,
+                IsOnlineApproved = vehicleReceptionForm.IsOnlineApproved,
+            });
+
+            return Json(result);
+        }
 
         public ActionResult VehicleReceptionForm_Create([DataSourceRequest]DataSourceRequest request, VehicleReceptionForm vehicleReceptionForm)
         {
@@ -405,7 +439,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                     JobOrder.DateCreated = DateTime.Now;
                     JobOrder.LabourCost = 0;
                     JobOrder.SpareCost = 0;
-                    JobOrder.IsExternal = Request.Source == JobRequestSource.ExternalVehicle ? true : false;
+                    JobOrder.IsExternal = Request.Source == JobRequestSource.ExternalVehicle_Or_Machine ? true : false;
                     JobOrder.DateIssued = DateTime.Now;
                     JobOrder.Type = string.Empty;
                     JobOrder.EquipmentNo = PlateNum;

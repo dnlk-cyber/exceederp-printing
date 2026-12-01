@@ -164,6 +164,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
         [AcceptVerbs(HttpVerbs.Post)]
         public ActionResult RecruitmentRequest_Create([DataSourceRequest]DataSourceRequest request, RecruitmentRequest recruitmentRequest)
         {
+            ApplyDefaultRequestDate(recruitmentRequest, DateTime.Today);
             int no = recruitmentRequest.NoOfShouldBeStaff - recruitmentRequest.NoOfCurrentStaff;
             if (recruitmentRequest.NoOfVaccantPostion > no)
             {
@@ -245,6 +246,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 return Json(new[] { recruitmentRequest }.ToDataSourceResult(request, ModelState));
             }
 
+            ApplyDefaultRequestDate(recruitmentRequest, entity.Date);
             if (ModelState.IsValid)
             {
                 entity.BranchId = recruitmentRequest.BranchId;
@@ -263,6 +265,16 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             }
 
             return Json(new[] { recruitmentRequest }.ToDataSourceResult(request, ModelState));
+        }
+
+        private void ApplyDefaultRequestDate(RecruitmentRequest request, DateTime defaultDate)
+        {
+            var field = nameof(RecruitmentRequest.Date);
+            if (request.Date == default(DateTime) && ValueProvider.GetValue(field) == null)
+            {
+                request.Date = defaultDate.Date;
+                ModelState.Remove(field);
+            }
         }
 
         [AcceptVerbs(HttpVerbs.Post)]

@@ -17,33 +17,33 @@ namespace ExceedERP.Reporting.HRM.HRM.HRMObjectDataSource
     {
         private ExceedDbContext db = new ExceedDbContext();
         [DataObjectMethod(DataObjectMethodType.Select)]
-        public VacancyViewModel GetVacancy(string vacancyId)
+        public List<VacancyViewModel> GetVacancies(string vacancyId)
         {
-            int.TryParse(vacancyId, out int id);
-            var vacancy = db.VaccancyPlans.Find(id);
-            if (vacancy == null)
-                return new VacancyViewModel { Details = new List<VacancyDetailViewModel>() };
+            var ids = (vacancyId ?? "").Split(',')
+                .Select(value => int.TryParse(value, out var id) ? id : 0)
+                .Where(id => id > 0).Distinct().ToList();
+            var vacancies = db.VaccancyPlans.Where(x => ids.Contains(x.VacancyId)).ToList();
+            var mediaCodes = db.RecruitmentVacancy.Where(x => ids.Contains(x.VacancyId)).ToList()
+                .ToLookup(x => x.VacancyId, x => x.MediaVacancyCode);
 
             var structure = db.MainCompanyStructures.ToDictionary(x => x.OrgStructureId);
             var lookups = db.Lookups.ToDictionary(x => x.LookupId);
             var branch = db.Branch.ToDictionary(x => x.BranchId);
-            var mediavacancyCode = db.RecruitmentVacancy.FirstOrDefault(x => x.VacancyId == id)?.MediaVacancyCode;
-
-            branch.TryGetValue(vacancy.BranchId, out var branchdic);
-            structure.TryGetValue(vacancy?.Department??0, out var structuredic);
-            lookups.TryGetValue(vacancy.JobTitle, out var lookupdic);
-
             bool datePreference = db.DatePreferenceSettings.FirstOrDefault()?.UseEthiopianDate ?? true;
-            var decodedJobRequirement = HttpUtility.HtmlDecode(vacancy.JobRequirement);
-            var decodedResponsibility = HttpUtility.HtmlDecode(vacancy.Responsibility);
 
-            var vacancyItem = new VacancyViewModel
+            return vacancies.OrderBy(x => ids.IndexOf(x.VacancyId)).Select(vacancy =>
+            {
+                branch.TryGetValue(vacancy.BranchId, out var branchdic);
+                structure.TryGetValue(vacancy.Department ?? 0, out var structuredic);
+                lookups.TryGetValue(vacancy.JobTitle, out var lookupdic);
+
+                return new VacancyViewModel
             {
                 BranchName = branchdic?.Name ?? branchdic?.AmharicName,
                 DepartmentName = structuredic?.Name,
                 JobtitleName = lookupdic?.Description ?? lookupdic?.DescriptionEng,
                 VaccancyCode = vacancy.VaccancyCode,
-                VacancyMediaCode = mediavacancyCode,
+                VacancyMediaCode = mediaCodes[vacancy.VacancyId].FirstOrDefault(),
                 From = datePreference ? vacancy.FromVacAm : vacancy.From.ToString("dd.MM.yyyy"),
                 To = datePreference ? vacancy.ToVacAm : vacancy.To.ToString("dd.MM.yyyy"),
                 TotalYearOfExperience = vacancy.TotalYearOfExperience,
@@ -54,28 +54,14 @@ namespace ExceedERP.Reporting.HRM.HRM.HRMObjectDataSource
                 LocationName = vacancy.Location,
                 Salary = vacancy.Salary,
                 NoOfVacant = vacancy.NoOfVacant,
-                JobRequirement = decodedJobRequirement,
-                Responsibility = decodedResponsibility,
+                JobRequirement = HttpUtility.HtmlDecode(vacancy.JobRequirement),
+                Responsibility = HttpUtility.HtmlDecode(vacancy.Responsibility),
                 CGPA = vacancy.CGPA,
                 IsActive = vacancy.IsActive,
                 Isposted = vacancy.Isposted,
                 Details = new List<VacancyDetailViewModel>()
-            };
-
-            //var vacancyDetails = db.VacancyDetails.Where(x => x.VacancyId == vacancy.VacancyId);
-            //foreach (var detail in vacancyDetails)
-            //{
-            //    lookups.TryGetValue(detail.LookupId, out var jobTitleDic);
-
-            //    vacancyItem.Details.Add(new VacancyDetailViewModel
-            //    {
-            //        JobTitle = jobTitleDic?.Description,
-            //        Experience = detail.Experience,
-            //        Description = detail.Decription
-            //    });
-            //}
-
-            return vacancyItem;
+                };
+            }).ToList();
         }
         public void Dispose()
         {

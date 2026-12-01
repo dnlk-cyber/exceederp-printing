@@ -31,9 +31,6 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
     public class RecruitmentRequestController : BaseController
     {
         private ExceedDbContext db = new ExceedDbContext();
-        public static int current { get; set; }
-        public static int tobe { get; set; }
-        public static JobTitlePlan planType { get; set; }
         public ActionResult Index()
         {
 
@@ -103,20 +100,12 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
         }
         public ActionResult RecruitmentRequest_Read([DataSourceRequest]DataSourceRequest request)
         {
-            int orgStructureId = 0;
+            var workUnits = GetRequestWorkUnits();
+            var branchIds = UserInformationHelper.GetUserBranchsAsInt(User.Identity.Name);
 
-            var employeeid = UserInformationHelper.GetEmployeeId(User.Identity.Name);
-            var place = db.Placements.FirstOrDefault(x => x.EmployeeId == employeeid&&x.isCurrent);
-            if (place != null)
-            {
-                orgStructureId = place.OrgStructureId;
-            }
-
-            List<string> mybraches = UserInformationHelper.GetUserBranchs(User.Identity.Name);
-
-            IQueryable<RecruitmentRequest> recruitmentrequest = db.RecruitmentRequest.Where(x => mybraches.Contains(x.OrgBranchName) && x.OrgStructureId == orgStructureId).OrderBy(x => x.Date);
-
-            //IQueryable<LeaveRequest> leaverequest = db.RecruitmentRequest.Where(x => employeeids.Contains(x.EmployeeId)).OrderBy(x => x.RequestDate);
+            var recruitmentrequest = db.RecruitmentRequest
+                .Where(x => branchIds.Contains(x.BranchId) && workUnits.Contains(x.OrgStructureId))
+                .OrderBy(x => x.Date);
 
             DataSourceResult result = recruitmentrequest.ToDataSourceResult(request, recruitmentRequest => new
             {
@@ -150,134 +139,146 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             return Json(result);
         }
 
+        private IQueryable<int> GetRequestWorkUnits()
+        {
+            var employeeId = UserInformationHelper.GetEmployeeId(User.Identity.Name);
+            var placement = db.Placements.FirstOrDefault(x => x.EmployeeId == employeeId && x.isCurrent && x.IsHead);
+            if (placement == null)
+                return db.MainCompanyStructures.Where(x => false).Select(x => x.OrgStructureId);
+
+            var workUnitId = placement.OrgStructureId;
+            return db.MainCompanyStructures
+                .Where(x => x.OrgStructureId == workUnitId || (x.IsActive && x.Parent == workUnitId))
+                .Select(x => x.OrgStructureId);
+        }
+
+        public JsonResult GetRequestBranches()
+        {
+            var branchIds = UserInformationHelper.GetUserBranchsAsInt(User.Identity.Name);
+            var branches = db.Branch.Where(x => x.IsActive && branchIds.Contains(x.BranchId))
+                .Select(x => new { x.BranchId, x.Name }).ToList();
+            return Json(branches, JsonRequestBehavior.AllowGet);
+        }
+
+        private int CountCurrentStaff(int branchId, int workUnitId, int jobTitleId)
+        {
+            return db.Placements.Count(x => x.BranchId == branchId && x.OrgStructureId == workUnitId &&
+                                           x.LookupId == jobTitleId && x.isCurrent);
+        }
+
         [AcceptVerbs(HttpVerbs.Post)]
         public ActionResult RecruitmentRequest_Create([DataSourceRequest]DataSourceRequest request, RecruitmentRequest recruitmentRequest)
         {
-            db = new ExceedDbContext();
             ModelState.Clear();
-
-            int jobTitleQuantity = 0;
-            var jobTitle = db.JobTitleMapping.Where(x => x.LookupId == recruitmentRequest.LookupId && x.OrgStructureId == recruitmentRequest.OrgStructureId).FirstOrDefault();
-            if (jobTitle != null)
+            var branchIds = UserInformationHelper.GetUserBranchsAsInt(User.Identity.Name);
+            if (!branchIds.Contains(recruitmentRequest.BranchId) ||
+                !GetRequestWorkUnits().Contains(recruitmentRequest.OrgStructureId))
             {
-                jobTitleQuantity = jobTitle.Quntity;
+                ModelState.AddModelError("", "Select a location and work unit available to your account.");
+                return Json(new[] { recruitmentRequest }.ToDataSourceResult(request, ModelState));
             }
-            var plan = db.JobTitleMapping.FirstOrDefault(x => x.BranchId == recruitmentRequest.BranchId && x.OrgStructureId == recruitmentRequest.OrgStructureId && x.LookupId == recruitmentRequest.LookupId);
 
-            if (recruitmentRequest.NoOfVaccantPostion == 0 && plan.PlanType == JobTitlePlan.BOUNDED)
+            var plan = db.JobTitleMapping.FirstOrDefault(x => x.BranchId == recruitmentRequest.BranchId &&
+                x.OrgStructureId == recruitmentRequest.OrgStructureId && x.LookupId == recruitmentRequest.LookupId);
+            if (plan == null)
             {
-                //ModelState.AddModelError("", "No of Vacant Position  should be greater than 0!!");
-                var entity = new ManPowerPlanningRequest
+                ModelState.AddModelError("", "No staffing plan was found for the selected location, work unit, and job title.");
+                return Json(new[] { recruitmentRequest }.ToDataSourceResult(request, ModelState));
+            }
+
+            var currentStaff = CountCurrentStaff(recruitmentRequest.BranchId, recruitmentRequest.OrgStructureId, recruitmentRequest.LookupId);
+            var availablePositions = Math.Max(0, plan.Quntity - currentStaff);
+            if (recruitmentRequest.NoOfVaccantPostion == 0)
+                recruitmentRequest.NoOfVaccantPostion = availablePositions;
+
+            if (recruitmentRequest.NoOfVaccantPostion <= 0)
+                ModelState.AddModelError("", "Enter a requested vacancy count greater than zero.");
+            else if (recruitmentRequest.NoOfVaccantPostion > availablePositions)
+                ModelState.AddModelError("", "Requested vacancies cannot exceed the available positions.");
+
+            if (!db.GLFiscalYears.Any(x => x.GlFiscalYearId == recruitmentRequest.GlFiscalYearId))
+                ModelState.AddModelError("", "Select a valid period.");
+
+            var employeeId = UserInformationHelper.GetEmployeeId(User.Identity.Name);
+            var placement = db.Placements.FirstOrDefault(x => x.isCurrent && x.EmployeeId == employeeId);
+            if (placement != null && recruitmentRequest.LookupId == placement.LookupId)
+                ModelState.AddModelError("", "You cannot request recruitment for your own job title.");
+
+            if (!ModelState.IsValid)
+                return Json(new[] { recruitmentRequest }.ToDataSourceResult(request, ModelState));
+
+            using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
+            {
+                if (db.RecruitmentRequest.Any(x => x.LookupId == recruitmentRequest.LookupId &&
+                    x.OrgStructureId == recruitmentRequest.OrgStructureId &&
+                    x.GlFiscalYearId == recruitmentRequest.GlFiscalYearId && x.BranchId == recruitmentRequest.BranchId))
+                {
+                    ModelState.AddModelError("", "This job has already been requested for the selected period.");
+                    return Json(new[] { recruitmentRequest }.ToDataSourceResult(request, ModelState));
+                }
+                var entity = new RecruitmentRequest
                 {
                     OrgStructureId = recruitmentRequest.OrgStructureId,
                     EmploymentType = recruitmentRequest.EmploymentType,
                     GlFiscalYearId = recruitmentRequest.GlFiscalYearId,
                     LookupId = recruitmentRequest.LookupId,
-                    NoOfCurrentStaff = current,
-                    NoOfShouldBeStaff = jobTitleQuantity,
-                    PlanType = planType,
-                    NumberOfStaff = recruitmentRequest.NoOfVaccantPostion,
+                    NoOfCurrentStaff = currentStaff,
+                    NoOfShouldBeStaff = plan.Quntity,
+                    PlanType = plan.PlanType,
+                    NoOfVaccantPostion = recruitmentRequest.NoOfVaccantPostion,
                     Date = DateTime.Now,
                     CreatedBy = User.Identity.Name,
                     DateCreated = DateTime.Now,
                     ModifiedBy = recruitmentRequest.ModifiedBy,
                     LastModified = recruitmentRequest.LastModified,
-                    OrgBranchName = UserInformationHelper.GetUserDefaultBranch(User.Identity.Name),
+                    OrgBranchName = recruitmentRequest.BranchId.ToString(),
                     BranchId = recruitmentRequest.BranchId,
                 };
 
-                db.ManPowerPlanningRequests.Add(entity);
+                db.RecruitmentRequest.Add(entity);
                 db.SaveChanges();
-
+                transaction.Commit();
+                recruitmentRequest.RecruitmentRequestId = entity.RecruitmentRequestId;
+                recruitmentRequest.NoOfCurrentStaff = entity.NoOfCurrentStaff;
+                recruitmentRequest.NoOfShouldBeStaff = entity.NoOfShouldBeStaff;
+                recruitmentRequest.PlanType = entity.PlanType;
+                recruitmentRequest.OrgBranchName = entity.OrgBranchName;
+                recruitmentRequest.Date = entity.Date;
+                recruitmentRequest.DateCreated = entity.DateCreated;
+                recruitmentRequest.CreatedBy = entity.CreatedBy;
             }
-            else
+
+            #region operation log
+
+            UserHelper.OperationLog(Request.UserHostAddress, "RecruitmentRequest ", "Success", User.Identity.Name, User.Identity.Name + " add new Recruitment Request at date " + DateTime.Today.ToShortDateString(), Modules.HRM);
+
+            #endregion
+
+            #region notification
+
+            var empid = UserInformationHelper.GetEmployeeId(User.Identity.Name);
+            var superviorId = EmployeeHelper.GetSupervisor(empid);
+
+            var deptOfHead = db.Placements.FirstOrDefault(x => x.EmployeeId == superviorId && x.isCurrent);
+            if (deptOfHead != null)
             {
-                int no = tobe - current;
-                if (recruitmentRequest.NoOfVaccantPostion > no)
+                var dept = db.MainCompanyStructures.FirstOrDefault(x =>
+                    x.OrgStructureId == deptOfHead.OrgStructureId);
+                if (dept != null)
                 {
-                    ModelState.AddModelError("", "No of Vacant Position  cannot exceed no of available vacant position");
-                }
-                var duplicate = db.RecruitmentRequest.FirstOrDefault(x => x.LookupId == recruitmentRequest.LookupId && x.OrgStructureId == recruitmentRequest.OrgStructureId && x.GlFiscalYearId == recruitmentRequest.GlFiscalYearId && x.BranchId == recruitmentRequest.BranchId);
-                if (duplicate != null)
-                {
-                    ModelState.AddModelError("", "This Job is requested before");
-                }
-                //var recruitmentPlan = db.RecruitmentPlans.FirstOrDefault(x=>x.OrgStructureId==recruitmentRequest.OrgStructureId && x.LookupId==recruitmentRequest.LookupId && x.GlFiscalYearId==recruitmentRequest.GlFiscalYearId);
-                //if(recruitmentPlan==null)
-                //{
-                //    ModelState.AddModelError("", "No such Plan Pleace Plan first");
-                //}
-                var empId = UserInformationHelper.GetEmployeeId(User.Identity.Name);
-
-                var place = db.Placements.FirstOrDefault(x => x.isCurrent && x.EmployeeId == empId);
-                if (place != null && recruitmentRequest.LookupId == place.LookupId)
-                {
-                    ModelState.AddModelError("", "you can't request for your jobtitle");
-                }
-
-                if (ModelState.IsValid)
-                {
-                    if (recruitmentRequest.NoOfVaccantPostion == 0)
+                    var deptName = dept.Name;
+                    NotifModels notif = new NotifModels
                     {
-                        recruitmentRequest.NoOfVaccantPostion = tobe - current;
-                    }
-
-                    var entity = new RecruitmentRequest
-                    {
-                        OrgStructureId = recruitmentRequest.OrgStructureId,
-                        EmploymentType = recruitmentRequest.EmploymentType,
-                        GlFiscalYearId = recruitmentRequest.GlFiscalYearId,
-                        LookupId = recruitmentRequest.LookupId,
-                        NoOfCurrentStaff = current,
-                        NoOfShouldBeStaff = jobTitleQuantity,
-                        PlanType = planType,
-                        NoOfVaccantPostion = recruitmentRequest.NoOfVaccantPostion,
-                        Date = DateTime.Now,
-                        CreatedBy = User.Identity.Name,
-                        DateCreated = DateTime.Now,
-                        ModifiedBy = recruitmentRequest.ModifiedBy,
-                        LastModified = recruitmentRequest.LastModified,
-                        OrgBranchName = UserInformationHelper.GetUserDefaultBranch(User.Identity.Name),
-                        BranchId = recruitmentRequest.BranchId,
+                        UserId = UserInformationHelper.GetEmployeeUserId(superviorId),
+                        Title = "Recruitment Request",
+                        Message = $" {UserInformationHelper.GetEmployeeFullName(User.Identity.Name)}  has requested Recruitment for { deptName }"
                     };
 
-                    db.RecruitmentRequest.Add(entity);
-                    db.SaveChanges();
-                    recruitmentRequest.RecruitmentRequestId = entity.RecruitmentRequestId;
-
-                    #region operation log
-
-                    UserHelper.OperationLog(Request.UserHostAddress, "RecruitmentRequest ", "Success", User.Identity.Name, User.Identity.Name + " add new Recruitment Request at date " + DateTime.Today.ToShortDateString(), Modules.HRM);
-
-                    #endregion
-
-                    #region notification
-
-                    var empid = UserInformationHelper.GetEmployeeId(User.Identity.Name);
-                    var superviorId = EmployeeHelper.GetSupervisor(empid);
-
-                    var deptOfHead = db.Placements.FirstOrDefault(x => x.EmployeeId == superviorId && x.isCurrent);
-                    if (deptOfHead != null)
-                    {
-                        var dept = db.MainCompanyStructures.FirstOrDefault(x =>
-                            x.OrgStructureId == deptOfHead.OrgStructureId);
-                        if (dept != null)
-                        {
-                            var deptName = dept.Name;
-                            NotifModels notif = new NotifModels
-                            {
-                                UserId = UserInformationHelper.GetEmployeeUserId(superviorId),
-                                Title = "Recruitment Request",
-                                Message = $" {UserInformationHelper.GetEmployeeFullName(User.Identity.Name)}  has requested Recruitment for { deptName }"
-                            };
-
-                            Notify.NotifyUser(notif);
-                        }
-                    }
-
-                    #endregion
+                    Notify.NotifyUser(notif);
                 }
             }
+
+            #endregion
             return Json(new[] { recruitmentRequest }.ToDataSourceResult(request, ModelState));
         }
 
@@ -285,15 +286,16 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
         public ActionResult RecruitmentRequest_Update([DataSourceRequest]DataSourceRequest request, RecruitmentRequest recruitmentRequest)
         {
             ModelState.Clear();
-            if (current != 0)
+            var plan = db.JobTitleMapping.FirstOrDefault(x => x.BranchId == recruitmentRequest.BranchId &&
+                x.OrgStructureId == recruitmentRequest.OrgStructureId && x.LookupId == recruitmentRequest.LookupId);
+            if (plan != null)
             {
-                recruitmentRequest.NoOfCurrentStaff = current;
+                recruitmentRequest.NoOfCurrentStaff = CountCurrentStaff(recruitmentRequest.BranchId, recruitmentRequest.OrgStructureId, recruitmentRequest.LookupId);
+                recruitmentRequest.NoOfShouldBeStaff = plan.Quntity;
+                recruitmentRequest.PlanType = plan.PlanType;
+                if (recruitmentRequest.NoOfVaccantPostion == 0)
+                    recruitmentRequest.NoOfVaccantPostion = Math.Max(0, plan.Quntity - recruitmentRequest.NoOfCurrentStaff);
             }
-            if (tobe != 0)
-            {
-                recruitmentRequest.NoOfShouldBeStaff = tobe;
-            }
-            if (recruitmentRequest.NoOfVaccantPostion == 0) recruitmentRequest.NoOfVaccantPostion = tobe - current;
             if (ModelState.IsValid)
             {
                 var entity = new RecruitmentRequest
@@ -331,21 +333,11 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
         }
         public string CheckPostions(int OrgId, int title)
         {
-            tobe = 0;
-            current = 0;
-
             var toBepostions = db.JobTitleMapping.Where(x => x.OrgStructureId == OrgId && x.LookupId == title).FirstOrDefault();
-            var currentStaff = db.Placements.Where(x => x.OrgStructureId == OrgId && x.LookupId == title).ToList().Count;
-            int quntity = 0;
-            if (toBepostions != null)
-            {
-                quntity = toBepostions.Quntity;
-                tobe = quntity;
-                planType = toBepostions.PlanType;
-            }
-            current = currentStaff;
-            return quntity.ToString() + "-" + currentStaff.ToString() + "-" +
-                   (quntity - currentStaff).ToString();
+            var currentStaff = db.Placements.Count(x => x.OrgStructureId == OrgId && x.LookupId == title);
+            var quantity = toBepostions?.Quntity ?? 0;
+
+            return quantity + "-" + currentStaff + "-" + (quantity - currentStaff);
         }
         public ActionResult SendForApproval()
         {
@@ -482,39 +474,17 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
         }
         public string GetNoofShouldBe(int workunit, int jobtitle, int branch)
         {
-            //SalaryJobTitle salary = new SalaryJobTitle();
-
             var jobTitle = db.JobTitleMapping.FirstOrDefault(x => x.LookupId == jobtitle && x.OrgStructureId == workunit && x.BranchId == branch);
-            var placement = db.Placements.Where(s => s.OrgStructureId == workunit && s.LookupId == jobtitle && s.BranchId == branch && s.isCurrent).ToList();
-            if (jobTitle != null)
-            {
+            if (jobTitle == null)
+                return "0-0-0";
 
-                current = (placement.Count);
-
-                tobe = jobTitle.Quntity;
-                int noofvacanct = tobe - current;
-                string concateNumbers = tobe + "-" + current + "-" + noofvacanct;
-
-                return concateNumbers;
-
-            }
-
-            return "0";
+            var currentStaff = CountCurrentStaff(branch, workunit, jobtitle);
+            return jobTitle.Quntity + "-" + currentStaff + "-" + Math.Max(0, jobTitle.Quntity - currentStaff);
         }
         [HttpPost]
         public decimal GetNoOfCurrentStaff(int workunit, int jobtitle)
         {
-            var placement = db.Placements.Where(s => s.OrgStructureId == workunit && s.LookupId == jobtitle).ToList();
-
-            if (placement != null)
-            {
-
-                // int current = placement.Count;
-                current = (placement.Count);
-                return Convert.ToDecimal(placement.Count);
-
-            }
-            return 0;
+            return db.Placements.Count(x => x.OrgStructureId == workunit && x.LookupId == jobtitle);
         }
         protected override void Dispose(bool disposing)
         {

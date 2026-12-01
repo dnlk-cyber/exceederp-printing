@@ -14,6 +14,7 @@
     {
         userCanEdit = false;
     }
+    bool IsMoti = ViewBag.setting is bool && (bool)ViewBag.setting;
 }
 
 <legend> Maintenance Request</legend>
@@ -36,13 +37,21 @@
                 }
                 columns.ForeignKey(c => c.BranchId, (IEnumerable)ViewData["Branches"], "Id", "Name").Width(180).EditorTemplateName("AllBranchSelector");
                 columns.ForeignKey(c => c.FromBranchId, (IEnumerable)ViewData["Branches"], "Id", "Name").Width(180).EditorTemplateName("AllBranchSelector");
-                columns.ForeignKey(p => p.OrgStructureId, (IEnumerable)ViewData["Structure"], "OrgStructureId", "Name").Title("Work Unit").Width(160).EditorTemplateName("WorkUnitCostCenterSelector");
+                if (!IsMoti)
+                {
+                    columns.ForeignKey(p => p.OrgStructureId, (IEnumerable)ViewData["Department"], "Value", "Text").Title("Organization Structure").Width(160).EditorTemplateName("WorkUnitCostCenterSelector");
+                }
+                if (IsMoti)
+                {
+                    columns.ForeignKey(p => p.OrgStructureId, (IEnumerable)ViewData["Department"], "Value", "Text").Title("Department").Width(160).EditorTemplateName("WorkUnitCostCenterSelector");
+                    columns.ForeignKey(p => p.DivisionId, (IEnumerable)ViewData["Department"], "Value", "Text").Title("Division").Width(160).EditorTemplateName("WorkUnitCostCenterSelector");
+                }
                 columns.Bound(e => e.DateCreated).Title("Date Created").Format("{0:yyyy-MM-dd}").Width(100);
                 columns.Bound(e => e.OnlineApprovedTime).Title("Date Approved").Format("{0:yyyy-MM-dd}").Width(100);
                 columns.Bound(e => e.Status).Width(100);
                 columns.Bound(e => e.JobOrderStatus).Width(100);
                 columns.Bound(e => e.EstmatedCostAmount).Width(100);
-               // columns.Bound(e => e.IsSentBackToReception).Title("Send to reception").Width(200);
+                // columns.Bound(e => e.IsSentBackToReception).Title("Send to reception").Width(200);
                 columns.Bound(e => e.CreateJobOrder).Title("CreteJobOrder").Width(200);
                 columns.Bound(e => e.LicensePlate).Visible(false);
 
@@ -629,15 +638,21 @@ model.Field(p => p.DateCreated).Editable(false);
 
     function handlePlateNoChange() {
         var pId = $("#LicensePlate").data("kendoDropDownList").value();
+        var exValue = $("#Source").data("KendoDropDownList").value();
+        var isExtCustomer = false;
+        if (exValue == 2) {
+            isExtCustomer = true;
+        }
         $.ajax({
             type: "GET",
             url: "@Url.Action("EquipmentNameReturn", "JobRequest")",
             dataType: "json",
-            data: { plateNo: pId },
+            data: {
+                plateNo: pId,
+                isExCustomer:isExtCustomer,
+            },
             success: function (result) {
                 console.log(result);
-
-
                 $('#EquipmentName').val(result.EquipmentName).trigger("change");
             },
             error: function (result) {
@@ -645,6 +660,11 @@ model.Field(p => p.DateCreated).Editable(false);
             }
 
         });
+    }
+    function filterDepartment() {
+        return {
+            id: $("#OrgStructureId").val()
+        }
     }
     function filterEmployees() {
         return {

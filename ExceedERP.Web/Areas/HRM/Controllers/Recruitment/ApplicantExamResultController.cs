@@ -209,7 +209,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                 dataResult.Errors,
                 result.ApplicantScreeningId,
                 ApplicantTotal = total,
-                PassOrFail = ApplicantScreeningResultController.PassOrFail(db, screening, screeningResult?.VacancyId ?? 0, total)
+                PassOrFail = ApplicantScreeningResultController.PassOrFail(db, result.ApplicantScreeningId, screeningResult?.VacancyId ?? 0, total)
             });
         }
      

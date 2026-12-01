@@ -138,8 +138,8 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
             labels.Add("External");
             labels.Add("Internal");
             var jobRequests = db.JobOrder.Where(q => q.DateCreated >= startDate && q.DateCreated <= endDate).Select(s => s.Referance);
-            datas.Add(db.JobRequest.Where(q => jobRequests.Contains(q.Num)&&q.Source==JobRequestSource.ExternalVehicle).ToList().Count());
-            datas.Add(db.JobRequest.Where(q => jobRequests.Contains(q.Num)&&q.Source==JobRequestSource.CompanyVehicle).ToList().Count());
+            datas.Add(db.JobRequest.Where(q => jobRequests.Contains(q.Num)&&q.Source==JobRequestSource.ExternalVehicle_Or_Machine).ToList().Count());
+            datas.Add(db.JobRequest.Where(q => jobRequests.Contains(q.Num)&&q.Source==JobRequestSource.CompanyVehicle_Or_Machine).ToList().Count());
             labDatas.labels = labels;
             labDatas.datas = datas;
             var result = new Dictionary<string, Object>();

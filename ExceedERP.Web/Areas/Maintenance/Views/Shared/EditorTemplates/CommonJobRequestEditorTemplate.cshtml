@@ -4,7 +4,9 @@
 @using ExceedERP.Helpers.Common
 @model ExceedERP.Core.Domain.Maintenance.JobRequest
 
-
+@{ 
+    bool IsMoti = ViewBag.setting is bool && (bool)ViewBag.setting;
+}
 
 
 @* New Form *@
@@ -223,7 +225,53 @@
             </div>
         </div>
 
+    </div> 
+    @if (IsMoti)
+    {
+    <div class="col-sm-2">
+        <div class="form-group">
+            Department
+            <div>
+ @(Html.Kendo().DropDownListFor(m => m.OrgStructureId)
+          .DataTextField("Name")
+          .DataValueField("OrgStructureId")
+          .ValuePrimitive(true)
+          .Filter(FilterType.Contains)
+          .OptionLabel("Select Department")
+          .HtmlAttributes(new { style = "width:100%" })
+           .DataSource(dataSource =>
+           {
+               dataSource.Read(read => read.Action("GetDepartments", "MaintenanceDataProvider", new { area = "Maintenance" }));
+               //.ServerFiltering(true);
+           })
+                )
+            </div>
+        </div>
+
+    </div> 
+    <div class="col-sm-2">
+        <div class="form-group">
+           Division
+            <div>
+                @(Html.Kendo().DropDownListFor(m => m.DivisionId)
+                                   .ValuePrimitive(true)
+                                    //.AutoBind(false)
+                                    .OptionLabel("Select Division...")
+                                        .DataTextField("Name")
+                                                .DataValueField("OrgStructureId")
+                                            .Filter("contains")
+                                            .CascadeFrom("OrgStructureId")
+                                    .DataSource(dataSource =>
+                                    {
+                                        dataSource.Read(read => read.Action("GetDivisions", "MaintenanceDataProvider", new { area = "Maintenance" }).Data("filterDepartment"))
+                                                              .ServerFiltering(true);
+                                    })
+                )
+            </div>
+        </div>
+
     </div>
+    }
 </div>
 
     <style>

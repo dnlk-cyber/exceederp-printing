@@ -11,6 +11,9 @@
             .Name("VaccancyPlangrid")
             .Columns(columns =>
             {
+                columns.Template(@<text></text>)
+                    .ClientTemplate("<input type='checkbox' class='vacancy-print-choice' value='#=VacancyId#' aria-label='Select vacancy for printing' />")
+                    .Title("Print").Width(65);
                 columns.Bound(c => c.VacancyId).Width(100);
                 columns.Bound(c => c.VaccancyCode).Width(120);
                 columns.Bound(c => c.IsActive).ClientTemplate("<input type='checkbox' disabled = 'true' #=IsActive ? checked='checked' :'' # >").Width(100);
@@ -55,10 +58,10 @@
                       if (HttpContext.Current.User.IsInRole("HR_Recruitment_Admin") || HttpContext.Current.User.IsInRole("HR_Admin"))
                       {
                           command.Custom("postToPortal").Text("Post -to-portal").Click("postToPortal");
-                          command.Destroy().Text(Resources.ActionButton_Cancel);
+                          command.Destroy().Text(Resources.ActionButton_Delete);
                       }
 
-                  }).Width(300);
+                  }).Width(390);
 
             })
             .ToolBar(toolbar =>
@@ -71,6 +74,7 @@
                     {
 
                         @item.CreateButton(Resources.ActionButton_AddNewRecord)
+                        <a class="k-button print-created-vacancies" target="_blank" rel="noopener" style="display:none" data-user="@User.Identity.Name">Print last batch</a>
 
 
 
@@ -78,6 +82,7 @@
                  
 
 
+                    <a class="k-button print-selected-vacancies" target="_blank" rel="noopener" style="display:none">Print selected vacancies</a>
                 </text>);
 
 
@@ -92,8 +97,8 @@
                             })
                             .Events(e =>
                             {
-                                e.Save("GetDate");
-                                e.Edit("GetDate");
+                                e.Save("saveVacancyPositions");
+                                e.Edit("editVacancyPositions");
                                 e.DataBound("onDataBound");
 
                             })
@@ -114,7 +119,7 @@
                                 {
                                     events.Error("error_handler(\"VaccancyPlangrid\")");
                                     events.RequestStart("onRequestStart(\"VaccancyPlangrid\")");
-                                    events.RequestEnd("onRequestEnd(\"VaccancyPlangrid\")");
+                                    events.RequestEnd("vacancyRequestEnd");
                                 })
 
                                             .Model(model =>
@@ -125,7 +130,7 @@
 
                                             })
                                 .Read(read => read.Action("VaccancyPlans_Read", "Vacancy", new { Area = "HRM" }).Data("sendForgery"))
-                                .Create(create => create.Action("VaccancyPlans_Create", "Vacancy", new { Area = "HRM" }).Data("sendForgery"))
+                                .Create(create => create.Action("VaccancyPlans_Create", "Vacancy", new { Area = "HRM" }).Data("vacancyCreateData"))
                                 .Update(update => update.Action("VaccancyPlans_Update", "Vacancy").Data("sendForgery"))
                                //.Update(update => update.Action("ChangingStatus_Edit", "Vacancy").Data("sendForgery"))
                                .Destroy(destroy => destroy.Action("VaccancyPlans_Destroy", "Vacancy").Data("sendForgery"))
@@ -525,21 +530,40 @@
 </script>
 <Script>
     function onDataBound(e) {
+        var gridElement = e.sender.element;
+        gridElement.find(".vacancy-print-choice").each(function () {
+            this.checked = selectedVacancyPrintIds.indexOf(Number(this.value)) !== -1;
+        });
+        gridElement.off("change.vacancyPrint").on("change.vacancyPrint", ".vacancy-print-choice", function () {
+            var id = Number(this.value);
+            if (this.checked && selectedVacancyPrintIds.indexOf(id) === -1) selectedVacancyPrintIds.push(id);
+            if (!this.checked) selectedVacancyPrintIds = selectedVacancyPrintIds.filter(function (selected) { return selected !== id; });
+            setVacancyPrintLink(gridElement.find(".print-selected-vacancies"), selectedVacancyPrintIds, 1);
+        });
+        var batchLink = gridElement.find(".print-created-vacancies");
+        if (batchLink.length && !batchLink.attr("href")) {
+            try {
+                var ids = JSON.parse(sessionStorage.getItem(vacancyBatchStorageKey(batchLink)) || "[]");
+                setVacancyPrintLink(batchLink, ids, 2);
+            } catch (error) {
+                setVacancyPrintLink(batchLink, [], 2);
+            }
+        }
+
         var rows = e.sender.tbody.children();
 
         for (var j = 0; j < rows.length; j++) {
             var row = $(rows[j]);
             var dataItem = e.sender.dataItem(row);
+            row.find(".k-grid-delete").toggle(dataItem.IsActive && !dataItem.Isposted);
             if (dataItem.Isposted ) {
 
                 row.find(".k-grid-edit").hide();
-                row.find(".k-grid-delete").hide();
                 row.find(".k-grid-postToPortal").hide();
             }
             if (dataItem.IsActive == false) {
 
                 row.find(".k-grid-edit").hide();
-                row.find(".k-grid-delete").hide();
                 row.find(".k-grid-close").hide();
                 row.find(".k-grid-open").show();
                 row.css("background-color", "gray");
@@ -547,7 +571,6 @@
             if (dataItem.IsActive) {
 
                 row.find(".k-grid-edit").show();
-                row.find(".k-grid-delete").hide();
                 row.find(".k-grid-close").show();
                 row.find(".k-grid-open").hide();
                 row.css("background-color", "pink");
@@ -574,6 +597,86 @@
         var list = AssignDates();
         return list;
     }
+    function editVacancyPositions(e) {
+        GetDate();
+        if (!e.model.isNew()) return;
+
+        var fields = e.container.find(".additional-vacancy-positions").prop("hidden", false);
+        var titleDropdown = e.container.find("[name='JobTitle']").data("kendoDropDownList");
+        fields.on("click", ".add-vacancy-position", function () {
+            var titles = titleDropdown.dataSource.data();
+            if (!titles.length) {
+                window.alert("Wait for the configured job titles to load before adding a position.");
+                return;
+            }
+            var row = $('<div class="vacancy-position-row form-inline"></div>');
+            var title = $('<select class="form-control vacancy-position-title"></select>');
+            title.append($("<option>").val("").text("Select"));
+            $.each(titles, function (_, item) {
+                title.append($("<option>").val(item.LookupId).text(item.Description));
+            });
+            row.append($("<label>Job title </label>").append(title));
+            row.append($('<label> Experience (years) <input type="number" class="form-control vacancy-position-years" min="0" step="1" value="0" required /></label>'));
+            row.append($('<label> Headcount <input type="number" class="form-control vacancy-position-count" min="1" step="1" value="1" required /></label>'));
+            row.append($('<button type="button" class="k-button remove-vacancy-position">Remove</button>'));
+            fields.find(".vacancy-position-rows").append(row);
+            title.focus();
+        }).on("click", ".remove-vacancy-position", function () {
+            $(this).closest(".vacancy-position-row").remove();
+        });
+    }
+
+    function saveVacancyPositions(e) {
+        GetDate();
+        if (!e.model.isNew()) return;
+
+        var positions = e.container.find(".vacancy-position-row").map(function () {
+            var row = $(this);
+            return {
+                JobTitle: Number(row.find(".vacancy-position-title").val()),
+                ExperienceYears: Number(row.find(".vacancy-position-years").val()),
+                Headcount: Number(row.find(".vacancy-position-count").val())
+            };
+        }).get();
+        e.sender.element.data("additionalVacancyPositions", positions);
+    }
+
+    function vacancyCreateData() {
+        return $.extend(sendForgery(), {
+            additionalPositions: JSON.stringify($("#VaccancyPlangrid").data("additionalVacancyPositions") || [])
+        });
+    }
+
+    var selectedVacancyPrintIds = [];
+
+    function vacancyBatchStorageKey(link) {
+        return "vacancy-last-print-batch:" + link.attr("data-user");
+    }
+
+    function setVacancyPrintLink(link, ids, minimum) {
+        if (Array.isArray(ids) && ids.length >= minimum && ids.every(function (id) { return Number.isInteger(id) && id > 0; })) {
+            link.attr("href", '@Url.Action("VaccancyPrintOut", "Vacancy")' + "?id=" + encodeURIComponent(ids.join(","))).show();
+        } else {
+            link.removeAttr("href").hide();
+        }
+    }
+
+    function vacancyRequestEnd(e) {
+        if (e.type === "create" && e.response && !e.response.Errors) {
+            var ids = e.response.VacancyIds;
+            if (Array.isArray(ids) && ids.length > 1) {
+                var link = $("#VaccancyPlangrid").find(".print-created-vacancies");
+                setVacancyPrintLink(link, ids, 2);
+                try {
+                    sessionStorage.setItem(vacancyBatchStorageKey(link), JSON.stringify(ids));
+                } catch (error) {
+                    // The current page can still print the batch when browser storage is unavailable.
+                }
+            }
+        }
+        if (e.response) onRequestEnd("VaccancyPlangrid")(e);
+    }
+
     function GetDate() {
 
         var x = AssignDate();

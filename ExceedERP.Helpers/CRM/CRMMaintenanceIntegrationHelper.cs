@@ -152,7 +152,7 @@ namespace ExceedERP.Helpers.CRM
 					var jobReq = db.JobRequest.FirstOrDefault(r => r.Num == reqNumber);
 					if (jobReq != null)
 					{
-						if (jobReq.Source == JobRequestSource.CompanyVehicle)
+						if (jobReq.Source == JobRequestSource.CompanyVehicle_Or_Machine)
 						{
 							isInternalJoborder = true;
 						}

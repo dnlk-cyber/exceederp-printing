@@ -68,6 +68,8 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
             Text = i.Name,
             Value = i.Id
         }).AsQueryable();
+            ViewData["Department"] = db.MainCompanyStructures.Where(x => x.Parent > 0).OrderBy(x => x.Name)
+                .Select(x => new { Value = x.OrgStructureId, Text = x.Name }).ToList();
             return View();
         }
 

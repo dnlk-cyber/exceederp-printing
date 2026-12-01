@@ -78,7 +78,18 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 return;
             }
 
-            if (!WorkUnits(db, vacancy).Any(x => x.OrgStructureId == form.OrgStructureId))
+            var workUnits = WorkUnits(db, vacancy);
+            if (form.OrgStructureId <= 0)
+            {
+                var choices = workUnits.Select(x => x.OrgStructureId).Take(2).ToList();
+                if (choices.Count == 1)
+                {
+                    form.OrgStructureId = choices[0];
+                    modelState.Remove(nameof(form.OrgStructureId));
+                }
+            }
+
+            if (!workUnits.Any(x => x.OrgStructureId == form.OrgStructureId))
             {
                 modelState.AddModelError(nameof(form.OrgStructureId), "Select a work unit for the chosen vacancy.");
                 return;

@@ -50,13 +50,52 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 return Json(new { success = false, message = "This sick leave triggered a termination. Resolve the termination before voiding the leave." });
             }
 
+            var requester = leave.RequesterId.HasValue
+                ? UserInformationHelper.GetEmployeeUserId(leave.RequesterId.Value)
+                : leave.CreatedBy;
+            if (string.IsNullOrWhiteSpace(requester))
+                requester = leave.CreatedBy;
+            if (string.IsNullOrWhiteSpace(requester))
+                requester = UserInformationHelper.GetEmployeeUserId(leave.EmployeeId);
+            if (string.IsNullOrWhiteSpace(requester))
+                return Json(new { success = false, message = "The requester account could not be found." });
+
+            var now = DateTime.Now;
+            const string returnMessage = "HR voided this leave request and returned it to you. Submit a new request with the correct leave type if needed.";
+
             var taken = db.Leaves.Where(x => x.RequestId == id
                 && x.EmployeeId == leave.EmployeeId && x.LeaveType == leave.Type).ToList();
             db.Leaves.RemoveRange(taken);
             leave.IsVoid = true;
             leave.VoidBy = User.Identity.Name;
-            leave.VoidTime = DateTime.Now;
+            leave.VoidTime = now;
             leave.Status = "Voided";
+            leave.IsDepartmentSendForApproval = false;
+            leave.IsSendForApproval = false;
+            leave.IsDepartmentOnlineApproved = false;
+            leave.IsProjectManagerApproved = null;
+            leave.IsHRManagerApproved = null;
+            leave.IsOnlineApproved = false;
+
+            db.RequestesStatus.Add(new RequestesStatus
+            {
+                RequestId = id,
+                ReferenceType = "Leave",
+                Status = RequestStatus.REJECT,
+                Date = now,
+                DateReqStatAm = XAPI.EthiopicDateTime.GetEthiopicDate(now.Day, now.Month, now.Year),
+                ChangedBy = User.Identity.Name,
+                ApproverId = UserInformationHelper.GetEmployeeId(User.Identity.Name),
+                Remark = returnMessage
+            });
+            db.Notifications.Add(new ExceedERP.Core.Domain.Common.Notification
+            {
+                SentTo = requester,
+                Title = "Leave request returned",
+                Details = $"Leave request #{id}. {returnMessage}",
+                DetailsUrl = Url.Action("Index", "LeaveRequestPersonal", new { area = "HRM" }),
+                Date = now
+            });
             db.SaveChanges();
 
             return Json(new { success = true });

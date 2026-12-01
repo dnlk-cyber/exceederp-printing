@@ -572,6 +572,26 @@ namespace ExceedERP.DataAccess.Context
 
         }
     }
+    public class ExternalCustomerVehicleRegistrationEntityTypeConfiguration : EntityTypeConfiguration<ExternalCustomerVehicleRegistration>
+    {
+
+        public ExternalCustomerVehicleRegistrationEntityTypeConfiguration()
+        {
+            this.ToTable("ExternalCustomerVehicleRegistration", "Maintenance");
+            this.HasKey<int>(t => t.ExternalCustomerVehicleRegistrationId);
+
+        }
+    }
+    public class ExternalCustomerVehicleValidationEntityTypeConfiguration : EntityTypeConfiguration<ExternalCustomerVehicleValidation>
+    {
+
+        public ExternalCustomerVehicleValidationEntityTypeConfiguration()
+        {
+            this.ToTable("ExternalCustomerVehicleValidation", "Maintenance");
+            this.HasKey<int>(t => t.ExternalCustomerVehicleValidationId);
+
+        }
+    }
     public class WorkUnitSectionEntityTypeConfiguration : EntityTypeConfiguration<WorkUnitSection>
     {
 

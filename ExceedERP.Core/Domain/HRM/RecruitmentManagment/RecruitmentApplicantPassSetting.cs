@@ -19,5 +19,14 @@ namespace ExceedERP.Core.Domain.HRM.RecruitmentManagment
         public int VacancyId { get; set; }
         [Display(ResourceType = typeof(Localization.Resources), Name = nameof(Resources.Remark))]
         public string Remark { get; set; }
+
+        public bool? MeetsPassScore(decimal score, decimal examMaximum)
+        {
+            if (TotalValue <= 0 || examMaximum <= 0)
+                return null;
+
+            var requiredScore = Convert.ToDecimal(PassScore * Convert.ToDouble(examMaximum) / TotalValue);
+            return score >= requiredScore;
+        }
     }
 }

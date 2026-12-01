@@ -65,6 +65,7 @@ namespace ExceedERP.Core.Domain.Maintenance
         public int BusinessUnitId { get; set; }
         [Display(Name ="Org Structure")]
         public int OrgStructureId { get; set; }
+        public int DivisionId { get; set; }
 
         public int CreatedAtBranchId { get; set; }
         public int CreatedAtBusinessUnitId { get; set; }
@@ -75,6 +76,7 @@ namespace ExceedERP.Core.Domain.Maintenance
         [Display(Name ="delivered Date"), DataType(DataType.Date)]
         public DateTime? DeliveredDate { get; set; }
         public bool IsSentBackToReception { get; set; }
+        public bool IsExternalCustomer { get; set; }
         public bool CreateJobOrder { get; set; }
     }
 
@@ -134,8 +136,8 @@ namespace ExceedERP.Core.Domain.Maintenance
 
     public enum JobRequestSource
     {
-        CompanyVehicle,
-        ExternalVehicle,
-        ExternalCustomer
+        CompanyVehicle_Or_Machine,
+        ExternalVehicle_Or_Machine,
+        //ExternalCustomer
     }
 }

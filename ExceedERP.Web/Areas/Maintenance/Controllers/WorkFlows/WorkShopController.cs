@@ -165,7 +165,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
             }).AsQueryable();
             var items = db.InventoryItems;
             ViewData["Items"] = items.Select(i => new {
-                Name = i.ItemCode + "_"+i.PartNo+"_" + i.Name,
+                Name = i.Name,
                 ItemCode = i.ItemCode
             }).ToList();
             var categories = db.ItemCategorys.Select(x=>new

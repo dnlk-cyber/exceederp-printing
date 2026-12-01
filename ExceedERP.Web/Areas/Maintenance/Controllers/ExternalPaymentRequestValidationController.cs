@@ -73,7 +73,7 @@ namespace ExceedERP.Web.Areas.Maintenance.Controllers
                 {
                     if (ExternalPaymentValidation.Status == ApprovalStatuses.Approve)
                     {
-
+                        record.IsFinalApproval = true;
                         if (record.IsFinalApproval)
                         {
                             record.Status = "Approved";

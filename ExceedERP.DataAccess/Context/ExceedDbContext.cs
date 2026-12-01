@@ -1265,6 +1265,8 @@ namespace ExceedERP.DataAccess.Context
             modelBuilder.Configurations.Add(new WorkUnitSectionEntityTypeConfiguration());
             modelBuilder.Configurations.Add(new JobCausesEntityTypeConfiguration());
             modelBuilder.Configurations.Add(new JobRequestEntityTypeConfiguration());
+            modelBuilder.Configurations.Add(new ExternalCustomerVehicleRegistrationEntityTypeConfiguration());
+            modelBuilder.Configurations.Add(new ExternalCustomerVehicleValidationEntityTypeConfiguration());
             modelBuilder.Configurations.Add(new MechanicCrewEntityTypeConfiguration());
             modelBuilder.Configurations.Add(new MaintenanceCenterEntityTypeConfiguration());
             modelBuilder.Configurations.Add(new MaintenanceToolEntityTypeConfiguration());
@@ -3673,6 +3675,8 @@ namespace ExceedERP.DataAccess.Context
         public DbSet<PMScheduleDetail> PMScheduleDetails { get; set; }
         public DbSet<ServiceCrewWorkLog> ServiceCrewWorkLogs { get; set; }
         public DbSet<JobRequest> JobRequest { get; set; }
+        public DbSet<ExternalCustomerVehicleValidation> ExternalCustomerVehicleValidation { get; set; }
+        public DbSet<ExternalCustomerVehicleRegistration> ExternalCustomerVehicleRegistration { get; set; }
         public DbSet<MaintenanceStage> MaintenanceStage { get; set; }
         public DbSet<RequestToInspection> RequestToInspections { get; set; }
         public DbSet<Canibalization> Canibalizations { get; set; }
