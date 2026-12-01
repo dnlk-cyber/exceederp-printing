@@ -1706,15 +1706,23 @@ namespace ExceedERP.Web.Areas.Inventory.Controllers
                         }), JsonRequestBehavior.AllowGet);
         }
 
-        public JsonResult GetEmployees(string text)
+        public JsonResult GetEmployees(string text, string ReceiverDepartment)
         {
             List<SelectorVm> list = new List<SelectorVm>();
 
             if (!String.IsNullOrWhiteSpace(text))
             {
-               
-                var employees = db.Person_Employee
-                    .Where(x=>x.IsActive)
+                var employees = db.Person_Employee.Where(x => x.IsActive);
+                int departmentId;
+                if (int.TryParse(ReceiverDepartment, out departmentId) && departmentId > 0)
+                {
+                    var employeeIds = db.Placements
+                        .Where(p => p.isCurrent && p.OrgStructureId == departmentId)
+                        .Select(p => p.EmployeeId);
+                    employees = employees.Where(x => employeeIds.Contains(x.EmployeeId));
+                }
+
+                list = employees
                    .Where(x => x.EmployeeCode.ToUpper().Contains(text.ToUpper()) ||
                        x.FirstNameEnglish.ToUpper().Contains(text.ToUpper()) ||
                          x.MiddleNameEnglish.ToUpper().Contains(text.ToUpper()) ||
@@ -1726,8 +1734,6 @@ namespace ExceedERP.Web.Areas.Inventory.Controllers
                        Code = p.EmployeeId.ToString(),
                        Name = p.EmployeeCode + " - " + p.FirstNameEnglish + " " + p.MiddleNameEnglish + " " + p.LastNameEnglish
                    }).ToList();
-
-                list = employees;
             }
 
             return

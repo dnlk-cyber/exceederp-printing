@@ -57,15 +57,43 @@ namespace ExceedERP.Web.Areas.Procurement.Controllers.Bid
         }
 
         [AuthorizeRoles(ProcurementRoles.ProcurementTenderUser, ProcurementRoles.ProcurementTenderApprover)]
-        public ActionResult TenderMessages_Read([DataSourceRequest]DataSourceRequest request)
+        public ActionResult TenderMessages_Read([DataSourceRequest]DataSourceRequest request, int? id)
         {
-            IQueryable<TenderMessages> tendermessages = _db.TenderMessages;
-            DataSourceResult result = tendermessages.ToDataSourceResult(request, tenderMessages => new
+            var tendermessages = _db.TenderMessages.AsQueryable();
+            if (id.HasValue && id.Value > 0)
+            {
+                tendermessages = tendermessages.Where(x => x.TenderId == id.Value);
+            }
+
+            var messages = tendermessages.ToList();
+            var employeeIds = messages
+                .Select(x => ParseId(x.Receiver))
+                .Where(x => x > 0)
+                .Distinct()
+                .ToList();
+            var departmentIds = messages
+                .Select(x => ParseId(x.ReceiverDepartment))
+                .Where(x => x > 0)
+                .Distinct()
+                .ToList();
+
+            var employees = _db.Person_Employee
+                .Where(x => employeeIds.Contains(x.EmployeeId))
+                .ToList()
+                .ToDictionary(x => x.EmployeeId);
+            var departments = _db.MainCompanyStructures
+                .Where(x => departmentIds.Contains(x.OrgStructureId))
+                .ToDictionary(x => x.OrgStructureId, x => x.Name);
+
+            DataSourceResult result = messages.ToDataSourceResult(request, tenderMessages => new
             {
                 TenderMessagesId = tenderMessages.TenderMessagesId,
                 TenderId = tenderMessages.TenderId,
                 Sender = tenderMessages.Sender,
                 Receiver = tenderMessages.Receiver,
+                ReceiverName = EmployeeName(employees, tenderMessages.Receiver),
+                ReceiverDepartment = tenderMessages.ReceiverDepartment,
+                DepartmentName = DepartmentName(departments, tenderMessages.ReceiverDepartment),
                 Message = tenderMessages.Message,
                 FileName = tenderMessages.FileName,
                 PhysicalPath = tenderMessages.PhysicalPath,
@@ -75,6 +103,49 @@ namespace ExceedERP.Web.Areas.Procurement.Controllers.Bid
             });
 
             return Json(result);
+        }
+
+        private static int ParseId(string value)
+        {
+            int id;
+            return int.TryParse(value, out id) ? id : 0;
+        }
+
+        private static string EmployeeName(System.Collections.Generic.Dictionary<int, ExceedERP.Core.Domain.Common.HRM.Person_Employee> employees, string receiver)
+        {
+            ExceedERP.Core.Domain.Common.HRM.Person_Employee employee;
+            if (!employees.TryGetValue(ParseId(receiver), out employee))
+            {
+                return receiver;
+            }
+
+            var englishName = string.Join(" ", new[] { employee.FirstNameEnglish, employee.MiddleNameEnglish, employee.LastNameEnglish }
+                .Where(x => !string.IsNullOrWhiteSpace(x)));
+            var localName = string.Join(" ", new[] { employee.FirstName, employee.MiddleName, employee.LastName }
+                .Where(x => !string.IsNullOrWhiteSpace(x)));
+            var name = !string.IsNullOrWhiteSpace(englishName) ? englishName : localName;
+            return string.IsNullOrWhiteSpace(employee.EmployeeCode) ? name : employee.EmployeeCode + " - " + name;
+        }
+
+        private void FillDisplayNames(TenderMessages message)
+        {
+            var employeeId = ParseId(message.Receiver);
+            var departmentId = ParseId(message.ReceiverDepartment);
+            var employees = _db.Person_Employee
+                .Where(x => x.EmployeeId == employeeId)
+                .ToList()
+                .ToDictionary(x => x.EmployeeId);
+            var departments = _db.MainCompanyStructures
+                .Where(x => x.OrgStructureId == departmentId)
+                .ToDictionary(x => x.OrgStructureId, x => x.Name);
+            message.ReceiverName = EmployeeName(employees, message.Receiver);
+            message.DepartmentName = DepartmentName(departments, message.ReceiverDepartment);
+        }
+
+        private static string DepartmentName(System.Collections.Generic.Dictionary<int, string> departments, string receiverDepartment)
+        {
+            string name;
+            return departments.TryGetValue(ParseId(receiverDepartment), out name) ? name : receiverDepartment;
         }
 
         [AuthorizeRoles(ProcurementRoles.ProcurementTenderUser)]
@@ -101,6 +172,7 @@ namespace ExceedERP.Web.Areas.Procurement.Controllers.Bid
                 _db.TenderMessages.Add(entity);
                 _db.SaveChanges();
                 tenderMessages.TenderMessagesId = entity.TenderMessagesId;
+                FillDisplayNames(tenderMessages);
                 #region operation log
                 UserHelper.OperationLog(Request.UserHostAddress, "tender message", "Success", User.Identity.Name, $"created message {entity.TenderMessagesId} under record {entity.TenderId} ", Modules.Procurement);
                 #endregion
@@ -121,6 +193,7 @@ namespace ExceedERP.Web.Areas.Procurement.Controllers.Bid
                     Sender = tenderMessages.Sender,
                     TenderId = tenderMessages.TenderId,
                     Receiver = tenderMessages.Receiver,
+                    ReceiverDepartment = tenderMessages.ReceiverDepartment,
                     FileName = tenderMessages.FileName,
                     Message = tenderMessages.Message,
                     PhysicalPath = tenderMessages.PhysicalPath,
@@ -132,6 +205,7 @@ namespace ExceedERP.Web.Areas.Procurement.Controllers.Bid
                 _db.TenderMessages.Attach(entity);
                 _db.Entry(entity).State = EntityState.Modified;
                 _db.SaveChanges();
+                FillDisplayNames(tenderMessages);
                 #region operation log
                 UserHelper.OperationLog(Request.UserHostAddress, "tender message", "Success", User.Identity.Name, $"updated message {entity.TenderMessagesId} under record {entity.TenderId} ", Modules.Procurement);
                 #endregion

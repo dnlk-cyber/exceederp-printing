@@ -36,10 +36,14 @@
         </div>
         <div class="col-md-2">
            @(Html.Kendo().DropDownListFor(m => m.Reciver)
-     .DataValueField("code")
+     .AutoBind(false)
+     .MinLength(2)
+     .DataValueField("Code")
       .DataTextField("Name")
       .Filter(FilterType.Contains)
-      .DataSource(datasource => datasource.Read(read => read.Action("GetEmployees", "DataProvider" , new {area ="Inventory"}))))
+      .DataSource(datasource => datasource
+          .Read(read => read.Action("GetEmployees", "DataProvider" , new {area ="Inventory"}))
+          .ServerFiltering(true)))
 
         </div>
     </div>

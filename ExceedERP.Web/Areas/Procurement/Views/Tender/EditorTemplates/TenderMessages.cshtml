@@ -31,11 +31,16 @@
                 <div class="col-md-6">
                     @(Html.Kendo().DropDownListFor(model => model.Receiver)
                           .ValuePrimitive(true)
+                          .AutoBind(false)
+                          .MinLength(2)
+                          .CascadeFrom("ReceiverDepartment")
                           .OptionLabel("Select Receiver...")
-                          .DataValueField("code")
-                            .DataTextField("Name")
-                            .Filter(FilterType.Contains)
-                            .DataSource(datasource => datasource.Read(read => read.Action("GetEmployees", "DataProvider" , new {area ="Inventory"}))))
+                          .DataValueField("Code")
+                          .DataTextField("Name")
+                          .Filter(FilterType.Contains)
+                          .DataSource(datasource => datasource
+                              .Read(read => read.Action("GetEmployees", "DataProvider", new { area = "Inventory" }))
+                              .ServerFiltering(true)))
 
                     @Html.ValidationMessageFor(model => model.Receiver, "", new { @class = "text-danger" })
                 </div>
