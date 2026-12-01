@@ -1647,6 +1647,7 @@
     <Compile Include="Areas\HRM\Controllers\Profile\EmployeeCodeSettingController.cs" />
     <Compile Include="Areas\HRM\Controllers\Profile\EmployeePlacmentWithJController.cs" />
     <Compile Include="Areas\HRM\Controllers\Profile\EmployeeProfileController.cs" />
+    <Compile Include="Areas\HRM\Controllers\Profile\EmployeeExperienceTimeline.cs" />
     <Compile Include="Areas\HRM\Controllers\Profile\EmployeeProfileNameFilters.cs" />
     <Compile Include="Areas\HRM\Controllers\Profile\EmployeesUnderBossController.cs" />
     <Compile Include="Areas\HRM\Controllers\Profile\ExternalSalariesController.cs" />

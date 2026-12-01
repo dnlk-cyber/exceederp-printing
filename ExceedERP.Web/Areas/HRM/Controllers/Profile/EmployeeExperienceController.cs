@@ -105,7 +105,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Profile
             var empExp = db.Experiences.FirstOrDefault(x=>x.EmployeeId == empId && x.ExperienceId == expId);
             if(empExp != null)
             {
-                return XAPI.Common.getDaystoWords((empExp.To - empExp.From).Days);
+                return XAPI.Common.getDaystoWords(Math.Max(0, (empExp.To - empExp.From).Days));
             }
             return null;
         }
@@ -135,7 +135,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Profile
                 EmployeeCode = experience.EmployeeCode,
                 FromExAmharic = experience.FromExAmharic,
                 ToExAmharic = experience.ToExAmharic,
-                TotalExp = experience.TotalExp,
+                TotalExp = experience.To < experience.From ? EmployeeHelper.GetDaystoWordsEnglish(0) : experience.TotalExp,
                 ClearanceDateTimeAm = experience.ClearanceDateTimeAm,
                 IsPrivate = experience.IsPrivate
 

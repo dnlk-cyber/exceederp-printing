@@ -2701,10 +2701,11 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Profile
                 .ToDictionary(g => g.Key, g => g.OrderByDescending(p => p.AssignmentDate).ToList());
 
             var allTerminations = db.Terminations
-                .Where(x => x.IsOnlineApproved && empIds.Contains(x.EmployeeId))
-                .Select(x => new { x.EmployeeId, x.TerminationDate })
+                .Where(x => x.IsOnlineApproved && x.TerminationDate.HasValue && empIds.Contains(x.EmployeeId))
+                .Select(x => new { x.EmployeeId, Date = x.TerminationDate.Value })
+                .ToList()
                 .GroupBy(x => x.EmployeeId)
-                .ToDictionary(g => g.Key, g => g.OrderByDescending(t => t.TerminationDate).FirstOrDefault());
+                .ToDictionary(g => g.Key, g => g.Select(t => t.Date).ToArray());
 
             var allPlacementHistories = db.PlacementHistories
                 .Where(x => empIds.Contains(x.EmployeeId))
@@ -2718,83 +2719,19 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Profile
             var finalTransformedData = pagedData.Select(x =>
             {
                 int employeeId = x.EmployeeId;
-                double externalExpDays = 0;
-                double internalExpDays = 0;
+                allExperiences.TryGetValue(employeeId, out var experiences);
+                allPlacements.TryGetValue(employeeId, out var placements);
+                allPlacementHistories.TryGetValue(employeeId, out var histories);
+                allTerminations.TryGetValue(employeeId, out var separations);
 
-                // A. External Experience
-                if (allExperiences.TryGetValue(employeeId, out var empExtExps))
-                {
-                    externalExpDays = empExtExps.Sum(ex => (ex.To - ex.From).Days);
-                }
-
-                // Earliest placement/history start date we actually found records for,
-                // used below to recover service time lost when a rehire has no
-                // placement/placement-history row covering its original hire period.
-                DateTime? earliestRecordedStart = null;
-
-                // B. Placements timeline
-                if (allPlacements.TryGetValue(employeeId, out var empPlacements))
-                {
-                    allTerminations.TryGetValue(employeeId, out var termination);
-                    bool firstIteration = true;
-                    DateTime? previousEndDate = today;
-
-                    foreach (var perPl in empPlacements)
-                    {
-                        DateTime startDate = perPl.AssignmentDate;
-                        DateTime? endDate = null;
-
-                        if (perPl.isCurrent)
-                        {
-                            endDate = today;
-                        }
-                        else if (termination != null && termination.TerminationDate > startDate)
-                        {
-                            endDate = firstIteration ? termination.TerminationDate : previousEndDate;
-                        }
-                        else
-                        {
-                            endDate = firstIteration ? (DateTime?)null : previousEndDate;
-                        }
-
-                        if (endDate.HasValue)
-                        {
-                            internalExpDays += (endDate.Value - startDate).Days;
-                        }
-
-                        previousEndDate = startDate;
-                        firstIteration = false;
-
-                        if (!earliestRecordedStart.HasValue || startDate < earliestRecordedStart.Value)
-                        {
-                            earliestRecordedStart = startDate;
-                        }
-                    }
-                }
-
-                // C. Placement Histories
-                if (allPlacementHistories.TryGetValue(employeeId, out var histories))
-                {
-                    foreach (var ex in histories)
-                    {
-                        internalExpDays += (ex.To - ex.From).Days;
-
-                        if (!earliestRecordedStart.HasValue || ex.From < earliestRecordedStart.Value)
-                        {
-                            earliestRecordedStart = ex.From;
-                        }
-                    }
-                }
-
-                // D. Recover any pre-rehire service that has no placement/history row
-                // (e.g. terminated then rehired employees whose original placement
-                // wasn't carried into PlacementHistories) by counting from HiredDate.
-                if (earliestRecordedStart.HasValue && x.HiredDate < earliestRecordedStart.Value)
-                {
-                    internalExpDays += (earliestRecordedStart.Value - x.HiredDate).Days;
-                }
-
-                double totalDays = externalExpDays + internalExpDays;
+                var experience = EmployeeExperienceTimeline.Count(today, (DateTime)x.HiredDate, (DateTime)x.DateOfBirth,
+                    placements?.Select(p => (p.AssignmentDate, p.isCurrent)) ?? Enumerable.Empty<(DateTime, bool)>(),
+                    histories?.Select(h => (h.From, h.To)) ?? Enumerable.Empty<(DateTime, DateTime)>(),
+                    experiences?.Select(e => (e.From, e.To)) ?? Enumerable.Empty<(DateTime, DateTime)>(),
+                    separations ?? Array.Empty<DateTime>());
+                int internalExpDays = experience.InternalDays;
+                int externalExpDays = experience.ExternalDays;
+                int totalDays = internalExpDays + externalExpDays;
 
                 string externalExpText = isAmharic
                     ? EmployeeHelper.GetDaystoWordsAmharic(externalExpDays)

@@ -153,6 +153,10 @@
     <Compile Include="Migrations\202611160818337_HRMTriaingChangesMigration.Designer.cs">
       <DependentUpon>202611160818337_HRMTriaingChangesMigration.cs</DependentUpon>
     </Compile>
+    <Compile Include="Migrations\202612011035074_MaintenaceandHRMchangesAppMigration.cs" />
+    <Compile Include="Migrations\202612011035074_MaintenaceandHRMchangesAppMigration.Designer.cs">
+      <DependentUpon>202612011035074_MaintenaceandHRMchangesAppMigration.cs</DependentUpon>
+    </Compile>
     <Compile Include="Migrations\Configuration.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
@@ -219,6 +223,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Migrations\202611160818337_HRMTriaingChangesMigration.resx">
       <DependentUpon>202611160818337_HRMTriaingChangesMigration.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Migrations\202612011035074_MaintenaceandHRMchangesAppMigration.resx">
+      <DependentUpon>202612011035074_MaintenaceandHRMchangesAppMigration.cs</DependentUpon>
     </EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
