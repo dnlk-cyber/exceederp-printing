@@ -30,8 +30,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Profile
                 var assignment = assignments[i];
                 var next = i + 1 < assignments.Length ? assignments[i + 1].From : today;
                 var separation = terminationDates.FirstOrDefault(date => date > assignment.From && date <= next);
-                var end = separation != default ? separation : next;
-                if (separation == default && i == assignments.Length - 1 && !assignment.IsCurrent)
+                var end = separation != default(DateTime) ? separation : next;
+                if (separation == default(DateTime) && i == assignments.Length - 1 && !assignment.IsCurrent)
                     continue;
 
                 internalPeriods.Add((assignment.From, end));
@@ -44,7 +44,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Profile
                 IsValidStart(hired, birth, today) && hired < firstRecordedStart)
             {
                 var separation = terminationDates.FirstOrDefault(date => date >= hired && date < firstRecordedStart);
-                internalPeriods.Add((hired, separation == default ? firstRecordedStart : separation));
+                internalPeriods.Add((hired, separation == default(DateTime) ? firstRecordedStart : separation));
             }
 
             var internalDays = CountUniqueDays(internalPeriods);
