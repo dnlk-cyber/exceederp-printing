@@ -157,6 +157,10 @@
     <Compile Include="Migrations\202612011035074_MaintenaceandHRMchangesAppMigration.Designer.cs">
       <DependentUpon>202612011035074_MaintenaceandHRMchangesAppMigration.cs</DependentUpon>
     </Compile>
+    <Compile Include="Migrations\202612031252486_fleetFleetregistionmodelchagesMigration.cs" />
+    <Compile Include="Migrations\202612031252486_fleetFleetregistionmodelchagesMigration.Designer.cs">
+      <DependentUpon>202612031252486_fleetFleetregistionmodelchagesMigration.cs</DependentUpon>
+    </Compile>
     <Compile Include="Migrations\Configuration.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
@@ -226,6 +230,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Migrations\202612011035074_MaintenaceandHRMchangesAppMigration.resx">
       <DependentUpon>202612011035074_MaintenaceandHRMchangesAppMigration.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Migrations\202612031252486_fleetFleetregistionmodelchagesMigration.resx">
+      <DependentUpon>202612031252486_fleetFleetregistionmodelchagesMigration.cs</DependentUpon>
     </EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

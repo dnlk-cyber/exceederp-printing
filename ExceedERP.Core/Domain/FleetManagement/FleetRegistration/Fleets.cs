@@ -1,4 +1,4 @@
-﻿using ExceedERP.Core.Domain.FleetManagement.EquipmentInspection;
+using ExceedERP.Core.Domain.FleetManagement.EquipmentInspection;
 using ExceedERP.Core.Domain.FleetManagement.EquipmentPlanandEvaluation;
 using ExceedERP.Core.Domain.FleetManagement.FleetTireManagement;
 using ExceedERP.Core.Domain.FleetManagement.FuelManagement;
@@ -226,6 +226,8 @@ namespace ExceedERP.Core.Domain.FleetManagement.FleetRegistration
         [Display(Name ="Horse Power")]
         public decimal HorsePower { get; set; }
         public int BranchId { get; set; }
+        public int? OrgStructureId { get; set; }
+        public int? DivisionId { get; set; }
         [Display(Name ="Operator")]
         public Guid? OperatorId { get; set; } 
     }
