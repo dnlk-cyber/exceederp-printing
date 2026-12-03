@@ -3,17 +3,41 @@ using System.Linq;
 using System.Security.Principal;
 using ExceedERP.Core.Domain.Planning;
 using ExceedERP.DataAccess.Context;
+using ExceedERP.Helpers.Planning;
 using ExceedERP.Web.Helpers;
 
 namespace ExceedERP.Web.Areas.Planning.Controllers
 {
     internal static class PlanningSelfCareHelper
     {
+        private const string SelfCareNotEditableMessage =
+            "You can change figures only on your own work unit's plan, and only while it is a draft or has been returned for revision.";
+
+        private const string MainPlanningLockedMessage =
+            "Figures can be changed only while the plan is a draft or has been returned for revision.";
+
         public static bool CanViewAllWorkUnits(IPrincipal user)
         {
             return user != null &&
                    (user.IsInRole(PlanningRoles.Planning_Admin) ||
                     user.IsInRole(PlanningRoles.Planning_User));
+        }
+
+        public static string GetFigureEditLockMessage(
+            PlanningApprovalHelper auth,
+            BSCPlan plan,
+            IPrincipal user,
+            bool fromMainPlanning)
+        {
+            var allowAllWorkUnits = fromMainPlanning && CanViewAllWorkUnits(user);
+            var placement = user == null || user.Identity == null
+                ? null
+                : auth.GetCurrentPlacement(UserInformationHelper.GetEmployeeId(user.Identity.Name));
+
+            if (auth.CanEditFigures(plan, placement, allowAllWorkUnits))
+                return null;
+
+            return allowAllWorkUnits ? MainPlanningLockedMessage : SelfCareNotEditableMessage;
         }
 
         public static int GetCurrentDepartmentId(string userName)

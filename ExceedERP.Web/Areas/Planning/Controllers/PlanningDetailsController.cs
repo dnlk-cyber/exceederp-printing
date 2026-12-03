@@ -20,9 +20,6 @@ namespace ExceedERP.Web.Areas.Planning.Controllers
         private ExceedDbContext db = new ExceedDbContext();
         private readonly PlanningApprovalHelper auth;
 
-        private const string NotEditableMessage =
-            "You can change figures only on your own work unit's plan, and only while it is a draft or has been returned for revision.";
-
         public PlanningDetailsController()
         {
             auth = new PlanningApprovalHelper(db);
@@ -58,10 +55,11 @@ namespace ExceedERP.Web.Areas.Planning.Controllers
       
         [AcceptVerbs(HttpVerbs.Post)]
         [ValidateAntiForgeryToken]
-        public ActionResult PlanningDetails_Create([DataSourceRequest]DataSourceRequest request, PlanningDetail planningDetail,int pid)
+        public ActionResult PlanningDetails_Create([DataSourceRequest]DataSourceRequest request, PlanningDetail planningDetail, int pid, bool fromMainPlanning = false)
         {
-            if (IsPlanLocked(pid))
-                ModelState.AddModelError(string.Empty, NotEditableMessage);
+            var lockMessage = GetPlanLockMessage(pid, fromMainPlanning);
+            if (lockMessage != null)
+                ModelState.AddModelError(string.Empty, lockMessage);
 
             if (ModelState.IsValid)
             {
@@ -77,13 +75,19 @@ namespace ExceedERP.Web.Areas.Planning.Controllers
 
         [AcceptVerbs(HttpVerbs.Post)]
         [ValidateAntiForgeryToken]
-        public ActionResult PlanningDetails_Update([DataSourceRequest]DataSourceRequest request, PlanningDetail planningDetail)
+        public ActionResult PlanningDetails_Update([DataSourceRequest]DataSourceRequest request, PlanningDetail planningDetail, bool fromMainPlanning = false)
         {
             var entity = db.PlanningDetails.Find(planningDetail.PlanningDetailId);
             if (entity == null)
+            {
                 ModelState.AddModelError(string.Empty, "The planning detail was not found.");
-            else if (IsPlanLocked(entity.BSCPlanId))
-                ModelState.AddModelError(string.Empty, NotEditableMessage);
+            }
+            else
+            {
+                var lockMessage = GetPlanLockMessage(entity.BSCPlanId, fromMainPlanning);
+                if (lockMessage != null)
+                    ModelState.AddModelError(string.Empty, lockMessage);
+            }
 
             if (ModelState.IsValid)
             {
@@ -98,13 +102,19 @@ namespace ExceedERP.Web.Areas.Planning.Controllers
 
         [AcceptVerbs(HttpVerbs.Post)]
         [ValidateAntiForgeryToken]
-        public ActionResult PlanningDetails_Destroy([DataSourceRequest]DataSourceRequest request, PlanningDetail planningDetail)
+        public ActionResult PlanningDetails_Destroy([DataSourceRequest]DataSourceRequest request, PlanningDetail planningDetail, bool fromMainPlanning = false)
         {
             var entity = db.PlanningDetails.Find(planningDetail.PlanningDetailId);
             if (entity == null)
+            {
                 ModelState.AddModelError(string.Empty, "The planning detail was not found.");
-            else if (IsPlanLocked(entity.BSCPlanId))
-                ModelState.AddModelError(string.Empty, NotEditableMessage);
+            }
+            else
+            {
+                var lockMessage = GetPlanLockMessage(entity.BSCPlanId, fromMainPlanning);
+                if (lockMessage != null)
+                    ModelState.AddModelError(string.Empty, lockMessage);
+            }
 
             //var monthlyDetails = db.MonthlyPlans.Where(x => x.PlanningDetailId == planningDetail.PlanningDetailId).ToList();
             //if (monthlyDetails.Any())
@@ -139,11 +149,10 @@ namespace ExceedERP.Web.Areas.Planning.Controllers
             return entity;
         }
 
-        private bool IsPlanLocked(int bscPlanId)
+        private string GetPlanLockMessage(int bscPlanId, bool fromMainPlanning)
         {
             var plan = db.BSCPlans.Find(bscPlanId);
-            var placement = auth.GetCurrentPlacement(UserInformationHelper.GetEmployeeId(User.Identity.Name));
-            return !auth.CanEditFigures(plan, placement);
+            return PlanningSelfCareHelper.GetFigureEditLockMessage(auth, plan, User, fromMainPlanning);
         }
 
         private bool CanViewPlan(int bscPlanId)
