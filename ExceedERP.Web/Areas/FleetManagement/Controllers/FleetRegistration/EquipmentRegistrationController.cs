@@ -1,4 +1,4 @@
-﻿using ExceedERP.ApplicationServices.FleetManagement.FleetEquipmentRent;
+using ExceedERP.ApplicationServices.FleetManagement.FleetEquipmentRent;
 using ExceedERP.ApplicationServices.FleetManagement.FleetRegistration;
 using ExceedERP.Core.Domain.Common;
 using ExceedERP.Core.Domain.Common.HRM;
@@ -541,6 +541,9 @@ namespace ExceedERP.Web.Areas.FleetManagement.Controllers
             ViewData["VehicleParts"] = db.VehiclePart.ToList();
             ViewData["VehiclePartDamageType"] = db.VehiclePartDamageType.ToList();
             ViewData["Branch"] = branch;
+            ViewData["Department"] = db.MainCompanyStructures
+                .Select(x => new { x.OrgStructureId, x.Name })
+                .ToList();
 
             return View();
         }
@@ -886,7 +889,9 @@ namespace ExceedERP.Web.Areas.FleetManagement.Controllers
                      Color = f.Color,
                      PettyCash = 0,//FleetCostHelper.GetPettyCashByFleet(f.FleetsID),
                      //Remark = f.CurentOdoMeter + " " + Enum.GetName(typeof(ReadingType), f.ReadingType),
-                     CurentOdoMeter = f.CurentOdoMeter + " " + Enum.GetName(typeof(ReadingType), f.ReadingType),
+                     CurentOdoMeter = f.CurentOdoMeter,
+                     ReadingType = f.ReadingType,
+                     IsReserved = f.IsReserved,
                      DepreciationCost = f.DepreciationCost,
                      Attachment = f.Attachment,
                      Remark=f.Remark,
@@ -943,6 +948,8 @@ namespace ExceedERP.Web.Areas.FleetManagement.Controllers
                      DateCreated = f.DateCreated,
                      AssetId = f.AssetId,
                      BranchId = f.BranchId,
+                     OrgStructureId = f.OrgStructureId,
+                     DivisionId = f.DivisionId,
                      OperatorId = f.OperatorId
 
                  }
@@ -1055,19 +1062,32 @@ namespace ExceedERP.Web.Areas.FleetManagement.Controllers
         [AuthorizeRoles(FleetManagementRoles.RegistrationUser)]
         public ActionResult Fleets_Create([DataSourceRequest] DataSourceRequest request, Fleets fleets, EquipmentCheckList equipmentCheckList)
         {
+            if (fleets == null)
+            {
+                ModelState.AddModelError("", "Equipment details are required.");
+                return Json(new Fleets[0].ToDataSourceResult(request, ModelState));
+            }
             ModelState.Remove("FleetsID");
-            ModelState.Clear();            
             if (fleets.AssetId==null)
                 ModelState.AddModelError("AssetNull", "Please select asset !");
+            if (!ModelState.IsValid)
+                return Json(new[] { fleets }.ToDataSourceResult(request, ModelState));
             //if (fleets.UnitNum==null)
             //    ModelState.AddModelError("AssetCodeNull", "Please select asset code !");
             IEquipmentNameService _equipmentNameService = new EquipmentNameService();
             IFleetService _FleetService = new FleetService();
-            AssetRegistration Asset = db.AssetRegistrations.Where(x => x.AssetRegistrationId == fleets.AssetId || x.AssetRegistrationId.ToString() == fleets.SerialNo || x.AssetRegistrationId.ToString() == fleets.PlateNumber).FirstOrDefault();
+            AssetRegistration Asset = db.AssetRegistrations.Include(x => x.Condition)
+                .FirstOrDefault(x => x.AssetRegistrationId == fleets.AssetId);
+            if (Asset == null)
+            {
+                ModelState.AddModelError("AssetId", "The selected asset no longer exists. Please select a valid asset.");
+                return Json(new[] { fleets }.ToDataSourceResult(request, ModelState));
+            }
 
-            List<Fleets> fleetsPlate = _FleetService.GetAll().Where(f => f.UnitNum == Asset?.Tag).ToList();
+            List<Fleets> fleetsPlate = _FleetService.GetAll().Where(f => f.AssetId == Asset.AssetRegistrationId ||
+                (!string.IsNullOrEmpty(Asset.Tag) && f.UnitNum == Asset.Tag)).ToList();
 
-            var getFleet = db.Fleets.FirstOrDefault(x => x.PlateNumber == fleets.PlateNumber);
+            var getFleet = string.IsNullOrWhiteSpace(Asset.PlateNo) ? null : db.Fleets.FirstOrDefault(x => x.PlateNumber == Asset.PlateNo);
             if (getFleet != null&&getFleet.PlateNumber!=null)
             {
                 ModelState.AddModelError("Fleet exists", "Fleet with this PlateNumber already registered");
@@ -1084,7 +1104,7 @@ namespace ExceedERP.Web.Areas.FleetManagement.Controllers
             {
 
 
-                if (fleets != null)
+                if (ModelState.IsValid)
                 {
                     fleets.DateCreated = DateTime.Today;
                     fleets.AssetId = Asset.AssetRegistrationId;
@@ -1122,7 +1142,7 @@ namespace ExceedERP.Web.Areas.FleetManagement.Controllers
                     fleets.RentType = fleets.RentType;
                     fleets.IdealRentalRate = fleets.IdealRentalRate;
                     fleets.OrgBranchName = UserInformationHelper.GetUserDefaultBranch(User.Identity.Name);
-                    fleets.Condition = Asset.Condition.Name;
+                    fleets.Condition = Asset.Condition?.Name ?? fleets.Condition;
                     fleets.OperatorName = MaintenanceConst.UnAssigned;
                     fleets.UnitNum = Asset.Tag.DefaultValue();
                     _FleetsService.Insert(fleets);
@@ -1219,14 +1239,36 @@ namespace ExceedERP.Web.Areas.FleetManagement.Controllers
         [AcceptVerbs(HttpVerbs.Post)]
         public ActionResult Fleets_Update([DataSourceRequest] DataSourceRequest request, Fleets fleets)
         {
+            if (fleets == null)
+            {
+                ModelState.AddModelError("", "Equipment details are required.");
+                return Json(new Fleets[0].ToDataSourceResult(request, ModelState));
+            }
+            if (!ModelState.IsValid)
+                return Json(new[] { fleets }.ToDataSourceResult(request, ModelState));
+            if (!db.Fleets.Any(x => x.FleetsID == fleets.FleetsID))
+            {
+                ModelState.AddModelError("", "The equipment no longer exists. Please refresh the grid.");
+                return Json(new[] { fleets }.ToDataSourceResult(request, ModelState));
+            }
             IEquipmentNameService _equipmentNameService = new EquipmentNameService();
             IFleetService _FleetService = new FleetService();
 
-            AssetRegistration Asset = db.AssetRegistrations.Where(x => x.AssetRegistrationId.ToString() == fleets.UnitNum || x.AssetRegistrationId.ToString() == fleets.SerialNo || x.AssetRegistrationId.ToString() == fleets.PlateNumber).FirstOrDefault();
+            var assets = db.AssetRegistrations.Include(x => x.Condition);
+            AssetRegistration Asset = fleets.AssetId.HasValue
+                ? assets.FirstOrDefault(x => x.AssetRegistrationId == fleets.AssetId)
+                : assets.FirstOrDefault(x => x.AssetRegistrationId.ToString() == fleets.UnitNum || x.AssetRegistrationId.ToString() == fleets.SerialNo || x.AssetRegistrationId.ToString() == fleets.PlateNumber);
+            if (fleets.AssetId.HasValue && Asset == null)
+            {
+                ModelState.AddModelError("AssetId", "The selected asset no longer exists. Please select a valid asset.");
+                return Json(new[] { fleets }.ToDataSourceResult(request, ModelState));
+            }
 
             if (Asset != null)
             {
-                List<Fleets> fleetsPlate = _FleetService.GetAll().Where(f => f.UnitNum == Asset.Tag && f.FleetsID != fleets.FleetsID).ToList();
+                List<Fleets> fleetsPlate = _FleetService.GetAll().Where(f =>
+                    (f.AssetId == Asset.AssetRegistrationId || (!string.IsNullOrEmpty(Asset.Tag) && f.UnitNum == Asset.Tag)) &&
+                    f.FleetsID != fleets.FleetsID).ToList();
                 if (fleetsPlate.Any())
                 {
                     ModelState.Clear();
@@ -1234,8 +1276,6 @@ namespace ExceedERP.Web.Areas.FleetManagement.Controllers
 
                     return Json(new[] { fleets }.ToDataSourceResult(request, ModelState));
                 }
-                if (fleets.UnitNum == null)
-                    ModelState.AddModelError("AssetCodeNull", "Please select asset code !");
                 if (fleetsPlate.Any())
                 {
                     ModelState.Clear();
@@ -1284,7 +1324,7 @@ namespace ExceedERP.Web.Areas.FleetManagement.Controllers
                         fleets.RentType = fleets.RentType;
                         fleets.IdealRentalRate = fleets.IdealRentalRate;
                         fleets.OrgBranchName = UserInformationHelper.GetUserDefaultBranch(User.Identity.Name);
-                        fleets.Condition = Asset.Condition.Name;
+                        fleets.Condition = Asset.Condition?.Name ?? fleets.Condition;
                         fleets.OperatorName = MaintenanceConst.UnAssigned;
                         fleets.UnitNum = Asset.Tag;
                         fleets.Volume = fleets.Volume;
