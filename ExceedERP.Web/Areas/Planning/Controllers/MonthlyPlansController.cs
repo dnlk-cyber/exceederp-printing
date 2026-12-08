@@ -21,9 +21,6 @@ namespace ExceedERP.Web.Areas.Planning.Controllers
         private ExceedDbContext db = new ExceedDbContext();
         private readonly ExceedERP.Helpers.Planning.PlanningApprovalHelper auth;
 
-        private const string NotEditableMessage =
-            "You can change figures only on your own work unit's plan, and only while it is a draft or has been returned for revision.";
-
         public MonthlyPlansController()
         {
             auth = new ExceedERP.Helpers.Planning.PlanningApprovalHelper(db);
@@ -53,14 +50,20 @@ namespace ExceedERP.Web.Areas.Planning.Controllers
 
         [AcceptVerbs(HttpVerbs.Post)]
         [ValidateAntiForgeryToken]
-        public ActionResult MonthlyPlans_Update([DataSourceRequest]DataSourceRequest request, MonthlyPlan monthlyPlan)
+        public ActionResult MonthlyPlans_Update([DataSourceRequest]DataSourceRequest request, MonthlyPlan monthlyPlan, bool fromMainPlanning = false)
         {
             monthlyPlan.ActualValue = 0;
             var entity = db.MonthlyPlans.Find(monthlyPlan.MonthlyPlanId);
             if (entity == null)
+            {
                 ModelState.AddModelError(string.Empty, "The monthly plan was not found.");
-            else if (IsPlanLocked(entity.PlanningDetailId))
-                ModelState.AddModelError(string.Empty, NotEditableMessage);
+            }
+            else
+            {
+                var lockMessage = GetPlanLockMessage(entity.PlanningDetailId, fromMainPlanning);
+                if (lockMessage != null)
+                    ModelState.AddModelError(string.Empty, lockMessage);
+            }
 
             if (ModelState.IsValid)
             {
@@ -74,13 +77,19 @@ namespace ExceedERP.Web.Areas.Planning.Controllers
 
         [AcceptVerbs(HttpVerbs.Post)]
         [ValidateAntiForgeryToken]
-        public ActionResult MonthlyPlans_Destroy([DataSourceRequest]DataSourceRequest request, MonthlyPlan monthlyPlan)
+        public ActionResult MonthlyPlans_Destroy([DataSourceRequest]DataSourceRequest request, MonthlyPlan monthlyPlan, bool fromMainPlanning = false)
         {
             var entity = db.MonthlyPlans.Find(monthlyPlan.MonthlyPlanId);
             if (entity == null)
+            {
                 ModelState.AddModelError(string.Empty, "The monthly plan was not found.");
-            else if (IsPlanLocked(entity.PlanningDetailId))
-                ModelState.AddModelError(string.Empty, NotEditableMessage);
+            }
+            else
+            {
+                var lockMessage = GetPlanLockMessage(entity.PlanningDetailId, fromMainPlanning);
+                if (lockMessage != null)
+                    ModelState.AddModelError(string.Empty, lockMessage);
+            }
 
             var weeklyDetails = db.WeeklyPlans.Where(x => x.MonthlyPlanId == monthlyPlan.MonthlyPlanId).ToList();
             if (weeklyDetails.Any())
@@ -111,11 +120,10 @@ namespace ExceedERP.Web.Areas.Planning.Controllers
             return entity;
         }
 
-        private bool IsPlanLocked(int planningDetailId)
+        private string GetPlanLockMessage(int planningDetailId, bool fromMainPlanning)
         {
             var plan = auth.GetPlanOfDetail(planningDetailId);
-            var placement = auth.GetCurrentPlacement(ExceedERP.Web.Helpers.UserInformationHelper.GetEmployeeId(User.Identity.Name));
-            return !auth.CanEditFigures(plan, placement);
+            return PlanningSelfCareHelper.GetFigureEditLockMessage(auth, plan, User, fromMainPlanning);
         }
 
         private bool CanViewDetail(int planningDetailId)

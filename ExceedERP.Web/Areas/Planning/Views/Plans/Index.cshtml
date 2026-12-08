@@ -230,9 +230,9 @@
                                         model.Field(p => p.Unit).Editable(false);
                                     })
                                     .Read(read => read.Action("PlanningDetails_Read", "PlanningDetails", new { pid = "#=BSCPlanId#" }).Data("sendForgery"))
-                                    .Create(create => create.Action("PlanningDetails_Create", "PlanningDetails", new { pid = "#=BSCPlanId#" }).Data("sendForgery"))
-                                    .Update(update => update.Action("PlanningDetails_Update", "PlanningDetails").Data("sendForgery"))
-                                    .Destroy(destroy => destroy.Action("PlanningDetails_Destroy", "PlanningDetails").Data("sendForgery"))
+                                    .Create(create => create.Action("PlanningDetails_Create", "PlanningDetails", new { pid = "#=BSCPlanId#", fromMainPlanning = true }).Data("sendForgery"))
+                                    .Update(update => update.Action("PlanningDetails_Update", "PlanningDetails", new { fromMainPlanning = true }).Data("sendForgery"))
+                                    .Destroy(destroy => destroy.Action("PlanningDetails_Destroy", "PlanningDetails", new { fromMainPlanning = true }).Data("sendForgery"))
                                 ).ClientDetailTemplateId("indicator_detail")
                                 .ToClientTemplate()
 
@@ -338,9 +338,9 @@
                                                         model.Field(p => p.Unit).Editable(false);
                                                     })
                                             .Read(read => read.Action("PlanningDetailWithSubInsicators_Read", "PlanningDetailWithSubInsicators", new { pDetailId = "#=BSCPlanId#", parentId = "#=IndicatorId#" }).Data("sendForgery"))
-                                            .Create(create => create.Action("PlanningDetailWithSubInsicators_Create", "PlanningDetailWithSubInsicators", new { pDetailId = "#=BSCPlanId#" }).Data("sendForgery"))
-                                            .Update(update => update.Action("PlanningDetailWithSubInsicators_Update", "PlanningDetailWithSubInsicators").Data("sendForgery"))
-                                            .Destroy(destroy => destroy.Action("PlanningDetailWithSubInsicators_Destroy", "PlanningDetailWithSubInsicators").Data("sendForgery"))
+                                            .Create(create => create.Action("PlanningDetailWithSubInsicators_Create", "PlanningDetailWithSubInsicators", new { pDetailId = "#=BSCPlanId#", fromMainPlanning = true }).Data("sendForgery"))
+                                            .Update(update => update.Action("PlanningDetailWithSubInsicators_Update", "PlanningDetailWithSubInsicators", new { fromMainPlanning = true }).Data("sendForgery"))
+                                            .Destroy(destroy => destroy.Action("PlanningDetailWithSubInsicators_Destroy", "PlanningDetailWithSubInsicators", new { fromMainPlanning = true }).Data("sendForgery"))
                                         ).ClientDetailTemplateId("Sub_Indicator_detail")
                                         .ToClientTemplate()
 
@@ -399,9 +399,9 @@
                                                    model.Field(p => p.ActualValue).DefaultValue(0);
                                                })
                                         .Read(read => read.Action("MonthlyPlans_Read", "MonthlyPlans", new { pMId = "#=PlanningDetailId#" }).Data("sendForgery"))
-                                        .Create(create => create.Action("MonthlyPlans_Create", "MonthlyPlans", new { pMId = "#=PlanningDetailId#" }).Data("sendForgery"))
-                                        .Update(update => update.Action("MonthlyPlans_Update", "MonthlyPlans").Data("sendForgery"))
-                                        .Destroy(destroy => destroy.Action("MonthlyPlans_Destroy", "MonthlyPlans").Data("sendForgery"))
+                                        .Create(create => create.Action("MonthlyPlans_Create", "MonthlyPlans", new { pMId = "#=PlanningDetailId#", fromMainPlanning = true }).Data("sendForgery"))
+                                        .Update(update => update.Action("MonthlyPlans_Update", "MonthlyPlans", new { fromMainPlanning = true }).Data("sendForgery"))
+                                        .Destroy(destroy => destroy.Action("MonthlyPlans_Destroy", "MonthlyPlans", new { fromMainPlanning = true }).Data("sendForgery"))
                                     ).ClientDetailTemplateId("weekly_plan_detail")
                                     .ToClientTemplate()
 
@@ -508,9 +508,9 @@
                                         model.Field(p => p.ActualValue).DefaultValue(0);
                                     })
                                     .Read(read => read.Action("MonthlyPlans_Read", "MonthlyPlans", new { pMId = "#=PlanningDetailId#" }).Data("sendForgery"))
-                                    .Create(create => create.Action("MonthlyPlans_Create", "MonthlyPlans", new { pMId = "#=PlanningDetailId#" }).Data("sendForgery"))
-                                    .Update(update => update.Action("MonthlyPlans_Update", "MonthlyPlans").Data("sendForgery"))
-                                    .Destroy(destroy => destroy.Action("MonthlyPlans_Destroy", "MonthlyPlans").Data("sendForgery"))
+                                    .Create(create => create.Action("MonthlyPlans_Create", "MonthlyPlans", new { pMId = "#=PlanningDetailId#", fromMainPlanning = true }).Data("sendForgery"))
+                                    .Update(update => update.Action("MonthlyPlans_Update", "MonthlyPlans", new { fromMainPlanning = true }).Data("sendForgery"))
+                                    .Destroy(destroy => destroy.Action("MonthlyPlans_Destroy", "MonthlyPlans", new { fromMainPlanning = true }).Data("sendForgery"))
                                 ).ClientDetailTemplateId("weekly_plan_detail")
                                 .ToClientTemplate()
 
@@ -598,9 +598,9 @@
                         .Ajax()
                         .Model(model => model.Id(p => p.WeeklyPlanId))
                         .Read(read => read.Action("WeeklyPlans_Read", "WeeklyPlans", new { mpId = "#=MonthlyPlanId#" }).Data("sendForgery"))
-                        .Create(create => create.Action("WeeklyPlans_Create", "WeeklyPlans", new { mpId = "#=MonthlyPlanId#" }).Data("sendForgery"))
-                        .Update(update => update.Action("WeeklyPlans_Update", "WeeklyPlans").Data("sendForgery"))
-                        .Destroy(destroy => destroy.Action("WeeklyPlans_Destroy", "WeeklyPlans").Data("sendForgery"))
+                        .Create(create => create.Action("WeeklyPlans_Create", "WeeklyPlans", new { mpId = "#=MonthlyPlanId#", fromMainPlanning = true }).Data("sendForgery"))
+                        .Update(update => update.Action("WeeklyPlans_Update", "WeeklyPlans", new { fromMainPlanning = true }).Data("sendForgery"))
+                        .Destroy(destroy => destroy.Action("WeeklyPlans_Destroy", "WeeklyPlans", new { fromMainPlanning = true }).Data("sendForgery"))
                     ).ToClientTemplate())
                    
            </text>);

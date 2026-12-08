@@ -243,13 +243,18 @@ namespace ExceedERP.Helpers.Planning
 
         /// <summary>
         /// A plan's figures (details, monthly and weekly values) may only be changed by the
-        /// owning work unit, and only while the plan is a draft or has been returned for revision.
+        /// owning work unit (unless cross-unit editing is permitted for the caller), and only
+        /// while the plan is a draft or has been returned for revision.
         /// </summary>
-        public bool CanEditFigures(BSCPlan record, Placement placement)
+        public bool CanEditFigures(BSCPlan record, Placement placement, bool allowAllWorkUnits = false)
         {
-            return record != null && placement != null &&
-                   IsRecordOwner(record, placement) &&
-                   IsEditableStatus(GetEffectiveApprovalStatus(record));
+            if (record == null || !IsEditableStatus(GetEffectiveApprovalStatus(record)))
+                return false;
+
+            if (allowAllWorkUnits)
+                return true;
+
+            return placement != null && IsRecordOwner(record, placement);
         }
 
         public bool TryGetNextApprovalStatus(BSCPlan record, Placement placement,
