@@ -8531,6 +8531,7 @@
     <Content Include="Areas\HRM\Views\DisciplinaryCase\Index.cshtml" />
     <Content Include="Areas\HRM\Views\DisciplineMeasuresDetail\Index.cshtml" />
     <Content Include="Areas\HRM\Views\DisciplineMeasures\Index.cshtml" />
+    <Content Include="Areas\HRM\Views\Shared\EditorTemplates\DisciplineExpiryMonth.cshtml" />
     <Content Include="Areas\HRM\Views\DisciplineRecord\EditorTemplates\MeasureDetails.cshtml" />
     <Content Include="Areas\HRM\Views\DisciplineRecord\EditorTemplates\Measures.cshtml" />
     <Content Include="Areas\HRM\Views\DisciplineRecord\Index.cshtml" />

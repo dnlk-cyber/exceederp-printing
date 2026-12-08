@@ -1,7 +1,9 @@
-﻿@using ExceedERP.Core.Domain.HRM.Discipline
+@using ExceedERP.Core.Domain.HRM.Discipline
 @using ExceedERP.Core.Localization
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var addChildButton = "<button type=\"button\" class=\"k-button k-primary discipline-add-child\" disabled onclick=\"addDisciplineChildRow(this)\">"
+        + System.Web.HttpUtility.HtmlEncode(Resources.ActionButton_AddNewRecord) + "</button>";
 }
 <legend>@Resources.NavigatorDiscipline_DisciplineMeasures</legend>
 @(Html.Kendo().Grid<DisciplineMeasures>()
@@ -60,15 +62,8 @@
           ).ClientDetailTemplateId("template")
 )
 <script id="template" type="text/kendo-tmpl">
-    @(Html.Kendo().TabStrip()
-          .Name("tabstrip_#=MeasuresId#")
-          .SelectedIndex(0)
-          .Items(items =>
-          {
-              items.Add().Text(Resources.NavigatorDiscipline_DisciplineMeasuresDetail).Content(
-                  @<text>
-                      @*<Legend>Measures Detail</Legend>*@
-                   @(Html.Kendo().Grid<DisciplineMeasuresDetail>()
+    <h4>@Resources.NavigatorDiscipline_DisciplineMeasuresDetail</h4>
+    @(Html.Kendo().Grid<DisciplineMeasuresDetail>()
                                  .Name("DisciplineMeasuresDetailgrid_#=MeasuresId#")
                          .Columns(columns =>
                          {
@@ -92,17 +87,18 @@
                          {
                              if (HttpContext.Current.User.IsInRole("HR_Discipline_User"))
                              {
-                                 toolbar.Create().Text(Resources.ActionButton_AddNewRecord);
+                                 toolbar.Template(addChildButton);
                              }
                          })
                          .Editable(editable => editable.Mode(GridEditMode.InLine))
+                         .Events(events => events.DataBound("enableDisciplineChildAdd"))
                          .Selectable(selectable =>
                          {
                              selectable.Mode(GridSelectionMode.Single);
                              selectable.Type(GridSelectionType.Row);
                          })
 
-                         .ClientDetailTemplateId("detailtemplate")
+                         .Events(events => events.DetailInit("initDisciplineTypes"))
 
                            .Scrollable(h => h.Height(350))
                          .DataSource(dataSource => dataSource
@@ -115,78 +111,15 @@
                                       })
 
                              .Model(model => model.Id(p => p.DetailMeasuresId))
-                             .Read(read => read.Action("DisciplineMeasuresDetail_Read", "DisciplineMeasuresDetail", new {id = "#=MeasuresId#"}))
-                             .Create(create => create.Action("DisciplineMeasuresDetail_Create", "DisciplineMeasuresDetail", new {id = "#=MeasuresId#"}))
+                             .Read(read => read.Action("DisciplineMeasuresDetail_Read", "DisciplineMeasuresDetail").Data("disciplineParentData(#=MeasuresId#)"))
+                             .Create(create => create.Action("DisciplineMeasuresDetail_Create", "DisciplineMeasuresDetail").Data("disciplineParentData(#=MeasuresId#)"))
                              .Update(update => update.Action("DisciplineMeasuresDetail_Update", "DisciplineMeasuresDetail"))
                              .Destroy(destroy => destroy.Action("DisciplineMeasuresDetail_Destroy", "DisciplineMeasuresDetail"))
-                         ).ToClientTemplate()
-                         )
-                
-                   </text>
-                  );
-          }).ToClientTemplate())
+                         ).ToClientTemplate())
 </script>
 
 
-<script id="detailtemplate" type="text/kendo-tmpl">
-     @(Html.Kendo().TabStrip()
-          .Name("tabstrip_#=DetailMeasuresId#")
-          .SelectedIndex(0)
-          .Items(items =>
-          {
-             
-              //*****************************************************************************************************//
-              items.Add().Text(Resources.NavigatorDiscipline_DisciplineMeasuresType).Content(
-                  @<text>
-    @*<legend>Measures Type</legend>*@
-                    @(Html.Kendo().Grid<DisciplineMeasuresType>()
-                                          .Name("DisciplineMeasuresTypegrid_#=DetailMeasuresId#")
-                          .Columns(columns =>
-                          {
-                              //columns.Bound(c => c.MeasuresId);
-                              columns.Bound(c => c.ExpireYear);
-                              columns.Bound(c => c.PercentageEffectOnPromotion);
-                              columns.Bound(c => c.IsByMoney);//.ClientTemplate("<input type='checkbox' disabled='true' value='#=IsByMoney #' " + " # if (IsByMoney) { #" + "checked='checked'" + "# } #" + " />");
-                              columns.Bound(c => c.Amount);
-                              columns.Bound(c => c.Remark);
-                              columns.Command(command =>
-                              {
-                                  command.Edit().UpdateText(Resources.ActionButton_Update).CancelText(Resources.ActionButton_CancelUpdate).Text(Resources.ActionButton_Edit);
-                                  command.Destroy().Text(Resources.ActionButton_Cancel);
-                              }).Width(180);
-                          })
-                          .ToolBar(toolbar =>
-                          {
-                              toolbar.Create().Text(Resources.ActionButton_AddNewRecord);
-                          })
-                          .Editable(editable => editable.Mode(GridEditMode.InLine))
-                          .Selectable(selectable =>
-                          {
-                              selectable.Mode(GridSelectionMode.Single);
-                              selectable.Type(GridSelectionType.Row);
-                          })
-                          .Scrollable()
-                          .DataSource(dataSource => dataSource
-                              .Ajax()
-                                      .Events(events =>
-                                      {
-                                          events.Error("error_handler(\"DisciplineMeasuresTypegrid_#=DetailMeasuresId#\")");
-                                          events.RequestStart("onRequestStart(\"DisciplineMeasuresTypegrid_#=DetailMeasuresId#\")");
-                                          events.RequestEnd("onRequestEnd(\"DisciplineMeasuresTypegrid_#=DetailMeasuresId#\")");
-                                      })
 
-                              .Model(model => model.Id(p => p.DisciplineTypeId))
-                              .Read(read => read.Action("DisciplineMeasuresType_Read", "DisciplineMeasuresType", new {id = "#=DetailMeasuresId#" }))
-                              .Create(create => create.Action("DisciplineMeasuresType_Create", "DisciplineMeasuresType", new {id = "#=DetailMeasuresId#" }))
-                              .Update(update => update.Action("DisciplineMeasuresType_Update", "DisciplineMeasuresType"))
-                              .Destroy(destroy => destroy.Action("DisciplineMeasuresType_Destroy", "DisciplineMeasuresType"))
-                          ).ToClientTemplate()
-                          )
-                
-                   </text>
-                  );
-          }).ToClientTemplate())
-</script>
 
 
 <style type="text/css">
@@ -196,6 +129,79 @@
 </style>
 
 <script>
+    function initDisciplineTypes(e) {
+        var parentId = e.data.DetailMeasuresId;
+        var grid = $("<div>").appendTo(e.detailCell);
+        $("<h4>").text(@Html.Raw(System.Web.Helpers.Json.Encode(Resources.NavigatorDiscipline_DisciplineMeasuresType))).prependTo(e.detailCell);
+        grid.kendoGrid({
+            toolbar: ["create"],
+            editable: "inline",
+            scrollable: true,
+            columns: [
+                { field: "ExpireYear", title: "Expire Month", editor: editDisciplineExpiryMonth },
+                { field: "PercentageEffectOnPromotion", title: "Percentage Effect On Promotion" },
+                { field: "IsByMoney", title: "Is By Money?" },
+                { field: "Amount" },
+                { field: "Remark" },
+                { command: ["edit", "destroy"], width: 180 }
+            ],
+            dataSource: {
+                type: "aspnetmvc-ajax",
+                transport: {
+                    read: { url: '@Url.Action("DisciplineMeasuresType_Read", "DisciplineMeasuresType")', type: "POST", data: disciplineParentData(parentId) },
+                    create: { url: '@Url.Action("DisciplineMeasuresType_Create", "DisciplineMeasuresType")', type: "POST", data: disciplineParentData(parentId) },
+                    update: { url: '@Url.Action("DisciplineMeasuresType_Update", "DisciplineMeasuresType")', type: "POST", data: sendForgery },
+                    destroy: { url: '@Url.Action("DisciplineMeasuresType_Destroy", "DisciplineMeasuresType")', type: "POST", data: sendForgery }
+                },
+                schema: {
+                    data: "Data", total: "Total", errors: "Errors",
+                    model: {
+                        id: "DisciplineTypeId",
+                        fields: {
+                            DisciplineTypeId: { type: "number" },
+                            ExpireYear: { type: "number" },
+                            PercentageEffectOnPromotion: { type: "number" },
+                            IsByMoney: { type: "boolean" },
+                            Amount: { type: "number" },
+                            Remark: { type: "string" }
+                        }
+                    }
+                },
+                error: function (args) {
+                    var messages = [];
+                    $.each(args.errors || {}, function (_, field) {
+                        messages = messages.concat(field.errors || []);
+                    });
+                    window.alert(messages.join("\n") || "Could not load or save the measure type.");
+                }
+            }
+        });
+    }
+
+    function editDisciplineExpiryMonth(container, options) {
+        $("<input>").attr("name", options.field).appendTo(container).kendoDropDownList({
+            dataTextField: "Month",
+            dataValueField: "Month",
+            valuePrimitive: true,
+            dataSource: { transport: { read: '@Url.Action("ExpiryMonthOptions", "DisciplineMeasuresType")' } }
+        });
+    }
+
+    function disciplineParentData(id) {
+        return function () {
+            return $.extend({ id: id }, sendForgery());
+        };
+    }
+
+    function addDisciplineChildRow(button) {
+        var grid = $(button).closest(".k-grid").data("kendoGrid");
+        if (grid) grid.addRow();
+    }
+
+    function enableDisciplineChildAdd(e) {
+        e.sender.wrapper.children(".k-grid-toolbar").find(".discipline-add-child").prop("disabled", false);
+    }
+
     //function error_handler(e) {
     //    if (e.errors) {
     //        var message = "Errors:\n";

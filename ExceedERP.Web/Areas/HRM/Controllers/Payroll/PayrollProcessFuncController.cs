@@ -1177,7 +1177,9 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Payroll
                         #region get loans
 
                         //get loans
-                        var loans = db.Loans.Where(x => x.EmployeeId == employee.PersonId && x.IsActive).ToList();
+                        var payrollStart = findPeriod.DateFrom;
+                        var loans = db.Loans.Where(x => x.EmployeeId == employee.PersonId &&
+                            x.IsActive && x.GLPeriod.DateFrom <= payrollStart).ToList();
                         decimal totalLoans = 0;
                         PayrollProcessLoans loandata;
                         foreach (Loan loan in loans)

@@ -24,10 +24,26 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Discipline
         {
             return View();
         }
+
+        public JsonResult ExpiryMonthOptions()
+        {
+            var savedMonths = db.DisciplineMeasuresType.Select(x => x.ExpireYear).Distinct().ToList();
+            var options = Enumerable.Range(0, 13).Select(month => (decimal)month)
+                .Union(savedMonths).OrderBy(month => month)
+                .Select(month => new { Month = month }).ToList();
+
+            return Json(options, JsonRequestBehavior.AllowGet);
+        }
   
          [AuthorizeRoles(HrmConstants.HRDisciplineUser, HrmConstants.HRAdmin)]
-        public ActionResult DisciplineMeasuresType_Read([DataSourceRequest]DataSourceRequest request, int id)
+        public ActionResult DisciplineMeasuresType_Read([DataSourceRequest]DataSourceRequest request, int? id)
         {
+            if (!id.HasValue || id.Value <= 0)
+            {
+                ModelState.AddModelError("", "Expand a measure detail to load its measure types.");
+                return Json(new DisciplineMeasuresType[0].ToDataSourceResult(request, ModelState), JsonRequestBehavior.AllowGet);
+            }
+
             IQueryable<DisciplineMeasuresType> disciplinemeasures = db.DisciplineMeasuresType.Where(x=>x.DetailMeasuresId == id);
             DataSourceResult result = disciplinemeasures.ToDataSourceResult(request, disciplineMeasures => new {
                 MeasuresId = disciplineMeasures.MeasuresId,
@@ -54,9 +70,15 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Discipline
         
          [AuthorizeRoles(HrmConstants.HRDisciplineUser)]
         [AcceptVerbs(HttpVerbs.Post)]
-        public ActionResult DisciplineMeasuresType_Create([DataSourceRequest]DataSourceRequest request, DisciplineMeasuresType disciplineMeasures, int id)
+        public ActionResult DisciplineMeasuresType_Create([DataSourceRequest]DataSourceRequest request, DisciplineMeasuresType disciplineMeasures, int? id)
         {
-            disciplineMeasures.DetailMeasuresId = id;
+            if (!id.HasValue || id.Value <= 0)
+            {
+                ModelState.AddModelError("", "Select a measure detail before adding a measure type.");
+                return Json(new[] { disciplineMeasures }.ToDataSourceResult(request, ModelState));
+            }
+
+            disciplineMeasures.DetailMeasuresId = id.Value;
             if (ModelState.IsValid)
             {
                 var entity = GetMappedObject(disciplineMeasures);

@@ -1121,6 +1121,12 @@ tabstrip.Add().Text("Termination Settings")
 
 @helper contributionSettings()
 { 
+    if (!((IEnumerable)ViewData["Contributiontype"]).Cast<object>().Any())
+    {
+        <div class="alert alert-info">
+            Create a fixed contribution type in @Html.ActionLink("Payroll Contribution Types", "Index", "Contribution", new { area = "HRM" }, null) before configuring disciplinary deductions.
+        </div>
+    }
     @(Html.Kendo().Grid<HRMContributionSetting>()
           .Name("HRMContributionSettinggrid")
           .Columns(columns =>

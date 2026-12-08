@@ -1,5 +1,6 @@
 ﻿using ExceedERP.Core.Domain.Global;
 using ExceedERP.Core.Domain.HRM.Discipline;
+using ExceedERP.Core.Domain.HRM.Payroll.Setting;
 using ExceedERP.Core.Domain.Common;
 using ExceedERP.Core.Domain;
 using ExceedERP.DataAccess.Context;
@@ -23,11 +24,15 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Discipline
 
         public ActionResult Index()
         {
-            ViewData["Contributiontype"] = db.ContributionTypes
-                .Where(x => x.ContributionCategory == ContributionCategory.FIXED)
+            ViewData["Contributiontype"] = FixedTypes(db)
                 .Select(x => new { x.ContributionTypeId, Name = x.Description }).ToList();
 
             return View();
+        }
+
+        internal static IQueryable<ContributionType> FixedTypes(ExceedDbContext context)
+        {
+            return context.ContributionTypes.Where(x => x.ContributionCategory == ContributionCategory.FIXED);
         }
        
         public JsonResult HRMContributionSettings_Read([DataSourceRequest] DataSourceRequest request)
@@ -123,8 +128,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Discipline
         }
         private void ValidateContributionType(HRMContributionSetting setting)
         {
-            if (!db.ContributionTypes.Any(x => x.ContributionTypeId == setting.ContributionTypeId
-                && x.ContributionCategory == ContributionCategory.FIXED))
+            if (!FixedTypes(db).Any(x => x.ContributionTypeId == setting.ContributionTypeId))
                 ModelState.AddModelError("ContributionTypeId", "Select a fixed contribution type defined in Payroll.");
         }
 

@@ -1,7 +1,8 @@
 'use strict';
 
 
-$('#chart-container').orgchart({
+var chartContainer = $('#chart-container');
+if (chartContainer.length) chartContainer.orgchart({
     'data': '/HRM/OrganizationChart/GetData',
     'depth': 3,
     'nodeTitle': 'name',

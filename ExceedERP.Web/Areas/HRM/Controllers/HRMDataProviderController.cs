@@ -1714,11 +1714,11 @@ namespace ExceedERP.Web.Areas.HRM.Controllers
         }
         public JsonResult GetMonths(int DetailMeasuresId)
         {
-            var months = db.DisciplineMeasuresType.Where(X => X.DetailMeasuresId == DetailMeasuresId).ToList();
-            return Json(months.Select(p => new
-            {
-                ExpireYear = p.ExpireYear
-            }), JsonRequestBehavior.AllowGet);
+            var months = db.DisciplineMeasuresType
+                .Where(x => x.DetailMeasuresId == DetailMeasuresId)
+                .Select(x => x.ExpireYear).Distinct().OrderBy(month => month)
+                .Select(month => new { ExpireYear = month }).ToList();
+            return Json(months, JsonRequestBehavior.AllowGet);
         }
         public JsonResult GetInsuranceTypePPE()
         {

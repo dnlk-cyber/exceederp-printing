@@ -30,11 +30,11 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Profile
                   Name = i.Name,
                   BranchId = i.Id,
               }).AsQueryable();
-            ViewData["Contributiontype"] = db.ContributionTypes.Select(
+            ViewData["Contributiontype"] = Discipline.HRMContributionSettingsController.FixedTypes(db).Select(
                 x => new
                 { x.ContributionTypeId,
-                    Name = x.Description + " " + x.ContributionCategory.ToString()
-                }).AsQueryable();
+                    Name = x.Description
+                }).ToList();
 
             ViewData["ApSetupItem"] = db.ApSetupItems.Select(x => new { x.ApSetupItemId, x.Name }).AsQueryable();
             ViewData["TaxRate"] = db.GLTaxRates.Select(x => new { x.GLTaxRateID, x.TaxName }).AsQueryable();

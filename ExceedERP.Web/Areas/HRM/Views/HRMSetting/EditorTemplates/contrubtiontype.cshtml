@@ -6,10 +6,6 @@
       .DataTextField("Name")
       .DataValueField("ContributionTypeId")
       .Filter("contains")
-      .DataSource(dataSource =>
-      {
-          dataSource.Read(read => read.Action("GetContributionType", "HealthDataProvider", new { area = "Health" }).Data("sendForgery"))
-                               .ServerFiltering(false);
-      })
+      .BindTo((IEnumerable)ViewData["Contributiontype"])
                     .ValuePrimitive(true)
 )

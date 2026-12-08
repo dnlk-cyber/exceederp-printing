@@ -1,0 +1,7 @@
+@model decimal
+
+@(Html.Kendo().DropDownListFor(month => month)
+    .DataTextField("Month")
+    .DataValueField("Month")
+    .ValuePrimitive(true)
+    .DataSource(source => source.Read(read => read.Action("ExpiryMonthOptions", "DisciplineMeasuresType", new { area = "HRM" }))))

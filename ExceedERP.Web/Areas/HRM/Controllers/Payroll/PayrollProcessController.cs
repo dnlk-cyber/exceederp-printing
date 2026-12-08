@@ -1415,8 +1415,9 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Payroll
 
                                     ExceedDbContext dbl = new ExceedDbContext();
                                     //get loans
-                                    var loans =
-                                        dbl.Loans.Where(x => x.EmployeeId == employee.PersonId && x.IsActive).ToList();
+                                    var payrollStart = findPeriod.DateFrom;
+                                    var loans = dbl.Loans.Where(x => x.EmployeeId == employee.PersonId &&
+                                        x.IsActive && x.GLPeriod.DateFrom <= payrollStart).ToList();
                                     decimal totalLoans = 0;
                                     PayrollProcessLoans loandata;
                                     foreach (Loan loan in loans)
@@ -2646,8 +2647,6 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Payroll
                     {
 
                         loandata.Balance = loandata.Balance + loan.Amount;
-                        loandata.GLPeriodId = p.GLPeriodId;
-                        loandata.EmployeeId = p.EmployeeId;
                         db.Entry(loandata).State = EntityState.Modified;
                         db.SaveChanges();
                     }

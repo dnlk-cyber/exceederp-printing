@@ -375,7 +375,9 @@ namespace ExceedERP.Reporting.HRM.Payroll.DataSource
 
                         bool jumploan = false;
                         //get loans
-                        var loans = db.Loans.Where(x => x.EmployeeId == payrolldata.EmployeeId && x.IsActive).ToList();
+                        var payrollStart = periodId.DateFrom;
+                        var loans = db.Loans.Where(x => x.EmployeeId == payrolldata.EmployeeId &&
+                            x.IsActive && x.GLPeriod.DateFrom <= payrollStart).ToList();
                         decimal totalLoans = 0;
                         PayrollProcessLoans loandata;
                         foreach (Loan loan in loans)

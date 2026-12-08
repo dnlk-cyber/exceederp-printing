@@ -749,17 +749,20 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Discipline
                 }, JsonRequestBehavior.AllowGet);
             }
 
-            //Get the fixed contribution type
-            var hrmContributionSetting = db.HRMContributionSettings.FirstOrDefault();
+            var fixedTypes = HRMContributionSettingsController.FixedTypes(db);
+            var contributionTypeId = db.HRMContributionSettings
+                .Where(setting => fixedTypes.Any(type => type.ContributionTypeId == setting.ContributionTypeId))
+                .OrderBy(setting => setting.HRMContributionSettingId)
+                .Select(setting => (int?)setting.ContributionTypeId)
+                .FirstOrDefault();
 
-
-            if (hrmContributionSetting == null || !db.ContributionTypes.Any(x =>
-                x.ContributionTypeId == hrmContributionSetting.ContributionTypeId
-                && x.ContributionCategory == ExceedERP.Core.Domain.Common.ContributionCategory.FIXED))
+            if (!contributionTypeId.HasValue)
             {
                 return Json(new
                 {
-                    Message = "Select a Payroll fixed contribution type using Configure Payroll fixed contribution on the Discipline Record page.",
+                    Message = fixedTypes.Any()
+                        ? "Save a fixed contribution type under Configure Payroll fixed contribution, then send the penalty again."
+                        : "Create a Fixed contribution type in Payroll Contribution Types, then select it in HR Contribution Settings.",
                     Status = "Not-Ok"
                 }, JsonRequestBehavior.AllowGet);
             }
@@ -768,7 +771,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Discipline
             var contributionEntity = new FixedContribution
             {
                 EmployeeId = disciplineMeasuerByMoney.EmployeeId,
-                ContributionTypeId = hrmContributionSetting.ContributionTypeId,
+                ContributionTypeId = contributionTypeId.Value,
                 Amount = disciplineMeasuerByMoney.Amount,
                 GLPeriodId = disciplineMeasuerByMoney.GLPeriodId,
                 Balance = disciplineMeasuerByMoney.Balance,

@@ -7,7 +7,9 @@
 <legend>Discipline payroll contribution</legend>
 @if (!((IEnumerable)ViewData["Contributiontype"]).Cast<object>().Any())
 {
-    <div class="alert alert-info">Create a fixed contribution type in Payroll before configuring disciplinary deductions.</div>
+    <div class="alert alert-info">
+        Create a fixed contribution type in @Html.ActionLink("Payroll Contribution Types", "Index", "Contribution", new { area = "HRM" }, null) before configuring disciplinary deductions.
+    </div>
 }
 @(Html.Kendo().Grid<HRMContributionSetting>()
       .Name("HRMContributionSettinggrid")

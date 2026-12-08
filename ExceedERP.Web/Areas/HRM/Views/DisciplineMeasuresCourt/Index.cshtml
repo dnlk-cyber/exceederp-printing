@@ -131,7 +131,7 @@
                           .Columns(columns =>
                           {
                               //columns.Bound(c => c.MeasuresId);
-                              columns.Bound(c => c.ExpireYear);
+                              columns.Bound(c => c.ExpireYear).EditorTemplateName("DisciplineExpiryMonth");
                               columns.Bound(c => c.PercentageEffectOnPromotion);
                               columns.Bound(c => c.IsByMoney);//.ClientTemplate("<input type='checkbox' disabled='true' value='#=IsByMoney #' " + " # if (IsByMoney) { #" + "checked='checked'" + "# } #" + " />");
                               columns.Bound(c => c.Amount);
