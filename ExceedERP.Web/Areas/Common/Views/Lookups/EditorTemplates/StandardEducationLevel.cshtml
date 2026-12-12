@@ -1,0 +1,12 @@
+@using ExceedERP.Core.Domain.Common.HRM
+@using ExceedERP.Helpers.Common
+@model StandardEducationLevel?
+
+@(Html.Kendo().DropDownListFor(model => model)
+    .DataTextField("Text")
+    .DataValueField("Value")
+    .Filter("contains")
+    .BindTo(EnumExtension.EnumToSelectList(typeof(StandardEducationLevel))
+        .Select(option => new { Value = int.Parse(option.Value), Text = option.Text.Replace('_', ' ') }))
+    .OptionLabel("Unclassified")
+    .ValuePrimitive(true))

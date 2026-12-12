@@ -1,238 +1,282 @@
-﻿@using System.Collections
+@using ExceedERP.Core.Domain.Common
 @using ExceedERP.Core.Domain.Common.HRM
 @using ExceedERP.Core.Localization
-<legend>@Resources.NavigatorMiscellaneous_Lookups</legend>
-@(Html.Kendo().Grid<Lookup>()
-      .Name("Lookupgrid")
-      .Columns(columns =>
-      {
-           columns.Bound(c => c.LookupId).Title("#").Width(90);
-          //columns.Bound(c => c.Category).EditorTemplateName("LookUpCategories").Width(150);
-          //columns.Bound(c => c.Index);
-          columns.Bound(c => c.LookupType).EditorTemplateName("LookUpTypes").Filterable(f=>f.Multi(true).Search(true)).Width(150);
-          //  .ClientGroupHeaderTemplate("");
-          columns.Bound(c => c.EvalutionType).Filterable(f => f.Multi(true).Search(true)).Width(150);
-          columns.Bound(c => c.Description).Width(170);
-          columns.Bound(c => c.DescriptionEng).Width(170);
-          // columns.Bound(c => c.IsDefault).ClientTemplate("<input type='checkbox' disabled = 'true' \\#=IsDefault ? checked='checked' :'' \\# />").Width(100);
-          //columns.Bound(c => c.IsActive).ClientTemplate("<input type='checkbox' disabled = 'true' \\#=IsActive ? checked='checked' :'' \\# />").Width(100);
-          columns.Bound(c => c.TaxTresholdAmount).Width(150);
-          columns.Bound(c => c.Percentage).Width(120);
-          columns.Bound(c => c.MainFunction).Width(120);
-          columns.Bound(c => c.InformationOne).Width(120);
-          columns.Bound(c => c.InformationTwo).Width(120);
-          columns.Bound(c => c.Index).Width(100);
-          columns.Bound(c => c.IsActive).ClientTemplate(
-                                       "<input type='checkbox' disabled = 'true' value='#= IsActive#' " +
-                                       "# if (IsActive) { #" +
-                                       "checked='checked'" +
-                                       "# } #" +
-                                       "/>").Width(120);
-          columns.Bound(c => c.Remark).Width(100);
-          columns.Command(command =>
-          {
-              command.Edit().UpdateText(Resources.ActionButton_Update).CancelText(Resources.ActionButton_CancelUpdate).Text(Resources.ActionButton_Edit);
-              command.Custom("").Click("enableOrDisableActive").Text("Enable Or Disable").IconClass("fa fa-check fa2x").HtmlAttributes(new { @class = "btn btn-success", @title = "Approve Placement ", @id = "approveplacement" });
+@using ExceedERP.Helpers.Common
 
-              command.Destroy().Text(Resources.ActionButton_Cancel);
-          }).Width(200);
-      })
-      .ToolBar(toolbar =>
-      {
-          toolbar.Template(@<text>
-
-    <div class="row">
-        <div class="col-sm-6">
-            <div style="display:inline;">
-                @if (HttpContext.Current.User.IsInRole("HR_Admin"))
-                {
-                    @item.CreateButton(Resources.ActionButton_AddNewRecord)
-                }
-                @*@if (HttpContext.Current.User.IsInRole("HR_Admin"))
-                {
-                 @(Html.Kendo().Button()
-                .Name("btnDownLoad")
-               
-                .HtmlAttributes(new { type = "button", @class = "k-primary" })
-                .Events(e => e.Click("DownLoadTemplate"))
-                .Content(Resources.DownloadTemplate))
-
-                  @(Html.Kendo().Upload()
-                 .Name("file")
-                 .Async(a => a.Save("Lookup_Import", "Lookups"))
-                 .Events(e => e.Complete("onUploadSuccess").Upload("checkFileType"))
-                  //.ShowFileList(false).
-                  // .HtmlAttributes(new { type = "button", @class = "k-primary" })
-                    )
-                }*@
-            </div>
-          
+<section class="lookup-page">
+    <header class="lookup-page-header">
+        <span class="lookup-page-icon fa fa-list-alt" aria-hidden="true"></span>
+        <div>
+            <h1>@Resources.NavigatorMiscellaneous_Lookups</h1>
+            <p>Manage the values used in HR forms and reports.</p>
         </div>
-        <div class="col-sm-4">
-            @*@item.CustomCommandToolBarButton("Excel", "<span class='k-icon k-i-excel'></span>" + Resources.ActionButton_ExportExcel, "Excel_Export_Save", "Lookups", "", new { @class = "k-button k-button-icontext k-grid-excel btn btn-primary btn-xs pull-right" })*@
-            @*@item.CustomCommandToolBarButton("PDF", "<span class='k-icon k-i-pdf'></span>" + Resources.ActionButton_ExportPDF, "Pdf_Export_Save", "Lookups", "", new { @class = "k-button k-button-icontext k-grid-pdf  btn btn-primary btn-xs pull-right" });*@
+    </header>
+
+    <div id="lookup-grid-message" class="lookup-message" role="status" hidden></div>
+
+    <script id="lookup-row-details" type="text/x-kendo-template">
+        <div class="lookup-row-details">
+            <h2>Lookup details</h2>
+            <dl>
+                # if (isEducationLookup(LookupType)) { #
+                    <div><dt>Education rank (index)</dt><dd>#: lookupDetailValue(Index) #</dd></div>
+                # } #
+                # if (isEvaluationLookup(LookupType)) { #
+                    <div><dt>Evaluation type</dt><dd>#: lookupDetailValue(lookupChoiceText(lookupEvaluationTypes, EvalutionType) || EvalutionType) #</dd></div>
+                # } #
+                <div><dt>Threshold amount</dt><dd>#: lookupDetailValue(TaxTresholdAmount) #</dd></div>
+                <div><dt>Percentage amount</dt><dd>#: lookupDetailValue(Percentage) #</dd></div>
+                <div><dt>Main function</dt><dd>#: lookupDetailValue(MainFunction) #</dd></div>
+                <div><dt>Information one</dt><dd>#: lookupDetailValue(InformationOne) #</dd></div>
+                <div><dt>Information two</dt><dd>#: lookupDetailValue(InformationTwo) #</dd></div>
+                <div class="lookup-detail-wide"><dt>Remark</dt><dd>#: lookupDetailValue(Remark) #</dd></div>
+            </dl>
         </div>
+    </script>
 
-        
-    </div>
-   
-
- </text>);
-
-
-      })
-
-          //Excel(excel => excel
-          //         .FileName(Resources.NavigatorPlacment_EmployeePlacment + ".xlsx")
-          //         .Filterable(true)
-          //         .AllPages(true)
-          //     //.ProxyURL(Url.Action("Excel_Export_Save", "EmployeePlacmentWithJ"))
-          //     )
-
-          //.Pdf(pdf => pdf
-          //    .AllPages()
-          //    .FileName(Resources.NavigatorPlacment_EmployeePlacment + ".pdf")
-          //   // .ProxyURL(Url.Action("Pdf_Export_Save", "EmployeePlacmentWithJ"))
-          //)
-          .Editable(editable => editable.Mode(GridEditMode.InLine))//.TemplateName("Lookup").Window(window => { window.Title("Maintain Lookup"); window.Scrollable(false); }))
-          .Scrollable(h => h.Height(500))
-            .Sortable(sortable =>
+    @(Html.Kendo().Grid<Lookup>()
+        .Name("Lookupgrid")
+        .ClientDetailTemplateId("lookup-row-details")
+        .Columns(columns =>
+        {
+            columns.Bound(c => c.LookupId).Title("S.N").Width(90);
+            columns.Bound(c => c.Description).Width(250);
+            columns.Bound(c => c.DescriptionEng).Width(205);
+            columns.Bound(c => c.LookupType).Filterable(ftb => ftb.Multi(true).Search(true)).Width(175);
+            //.ClientTemplate("#: lookupTypeText(LookupType) #")
+            //.Filterable(f => f.Multi(true).Search(true).ItemTemplate("lookupTypeFilterItem"));
+            columns.Bound(c => c.StandardEducationLevel).Filterable(ftb => ftb.Multi(true).Search(true)).Width(165);
+            //.ClientTemplate("#: lookupEducationLevelText(StandardEducationLevel) #");
+            columns.Bound(c => c.IsActive).Title("Status").Width(100)
+                .ClientTemplate("<span class='lookup-status #= IsActive ? 'is-active' : 'is-inactive' #'>#= IsActive ? 'Active' : 'Inactive' #</span>");
+            columns.Bound(c => c.EvalutionType).Hidden().Filterable(f => f.Multi(true).Search(true));
+            columns.Bound(c => c.TaxTresholdAmount).Hidden();
+            columns.Bound(c => c.Percentage).Hidden();
+            columns.Bound(c => c.MainFunction).Hidden();
+            columns.Bound(c => c.InformationOne).Hidden();
+            columns.Bound(c => c.InformationTwo).Hidden();
+            columns.Bound(c => c.Index).Hidden();
+            columns.Bound(c => c.Remark).Hidden();
+            columns.Command(command =>
             {
-                sortable.SortMode(GridSortMode.SingleColumn);
+                command.Edit().Text(Resources.ActionButton_Edit).UpdateText("Save").CancelText("Cancel");
+                command.Custom("ToggleStatus").Text("Status").Click("toggleLookupStatus")
+                    .HtmlAttributes(new { title = "Enable or disable lookup" });
+                command.Destroy().Text("Delete");
+            }).Title("Actions").Width(248);
+        })
+        .ToolBar(toolbar => toolbar.Template(@<text>
+            <div class="lookup-toolbar">
+                <span>Expand a row to see more details.</span>
+                @if (User.IsInRole("HR_Admin"))
+                {
+                    @item.CreateButton("Add lookup")
+                }
+            </div>
+        </text>))
+        .Editable(editable => editable.Mode(GridEditMode.PopUp).TemplateName("Lookup")
+            .Window(window => window.Title("Lookup").Modal(true)))
+        .Events(events => events.Edit("onLookupEdit").Save("clearLookupEditorMessage").DataBound("onLookupDataBound"))
+        .Scrollable(scrollable => scrollable.Height(500))
+        .Filterable()
+        .Pageable(pageable => pageable.Input(true).Numeric(false).Refresh(true).PageSizes(true))
+        .DataSource(dataSource => dataSource.Ajax()
+            .Sort(sort => sort.Add(x => x.LookupId).Descending())
+            .Events(events => events.Error("onLookupGridError"))
+            .Model(model =>
+            {
+                model.Id(p => p.LookupId);
+                model.Field(p => p.LookupId).Editable(false);
+                model.Field(p => p.IsActive).Editable(false);
             })
-          .Filterable()
-             .Pageable(pageable => pageable
-                                        .Input(true)
-                                        .Numeric(false)
-                                        .Refresh(true)
-                                        .PageSizes(true)
-                                        .ButtonCount(5))
-        .DataSource(dataSource => dataSource
-          .Ajax()
-          .Sort(srt=>srt.Add(x=>x.LookupId).Descending())
-                   .Events(events => events.Error("error_handler(\"Lookupgrid\")"))
-          .Group(groups => groups.Add(p => p.LookupType))
-          .Model(model => {
-              model.Id(p => p.LookupId);
-              model.Field(p => p.LookupId).Editable(false);
-              model.Field(p => p.IsActive).Editable(false);
-          })
-          .Read(read => read.Action("Lookups_Read", "Lookups").Data("sendForgery"))
-          .Create(create => create.Action("Lookups_Create", "Lookups").Data("sendForgery"))
-          .Update(update => update.Action("Lookups_Update", "Lookups").Data("sendForgery"))
-          .Destroy(destroy => destroy.Action("Lookups_Destroy", "Lookups").Data("sendForgery"))
-      )
-)
+            .Read(read => read.Action("Lookups_Read", "Lookups").Data("sendForgery"))
+            .Create(create => create.Action("Lookups_Create", "Lookups").Data("sendForgery"))
+            .Update(update => update.Action("Lookups_Update", "Lookups").Data("sendForgery"))
+            .Destroy(destroy => destroy.Action("Lookups_Destroy", "Lookups").Data("sendForgery"))
+        )
+    )
+</section>
+
 <style>
-    div.k-edit-form-container {
-        width: 700px;
+    .lookup-page { margin: 10px 0 24px; min-width: 0; color: #223449; }
+    .lookup-page-header { display: flex; align-items: center; gap: 14px; padding: 18px 20px; background: #edf5fa; border: 1px solid #dbe7ef; border-radius: 8px 8px 0 0; }
+    .lookup-page-icon { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 9px; background: #d7eaf5; color: #205979; font-size: 19px; }
+    .lookup-page-header h1 { margin: 0; font-size: 23px; font-weight: 700; }
+    .lookup-page-header p { margin: 4px 0 0; color: #465d70; }
+    .lookup-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 5px 8px; }
+    #Lookupgrid .k-grid-content table, #Lookupgrid .k-grid-header table { min-width: 780px; }
+    #Lookupgrid .k-grid-content td { padding: 9px 10px; overflow-wrap: break-word; }
+    #Lookupgrid .k-grid-content tr > td { background: #fff; }
+    #Lookupgrid .k-grid-content tr.k-alt > td { background: #f5f8fa; }
+    #Lookupgrid .k-grid-content tr:hover > td { background: #e9f3f9; }
+    #Lookupgrid .k-command-cell { white-space: nowrap; }
+    #Lookupgrid .k-command-cell .k-button { min-width: 0; margin: 2px 4px 2px 0; padding: 4px 7px; border-radius: 5px; background-image: none; font-weight: 600; }
+    #Lookupgrid .k-command-cell .k-grid-edit { color: #225d85; background-color: #e9f3fa; border-color: #cbdfee; }
+    #Lookupgrid .k-command-cell .lookup-enable { color: #205c3c; background-color: #e6f4eb; border-color: #c9e5d5; }
+    #Lookupgrid .k-command-cell .lookup-disable { color: #72490f; background-color: #fff3de; border-color: #efdbb7; }
+    #Lookupgrid .k-command-cell .k-grid-delete { color: #8c3030; background-color: #fbecec; border-color: #eed2d2; }
+    #Lookupgrid .k-command-cell .k-button:hover, #Lookupgrid .k-command-cell .k-button:focus { border-color: currentColor; }
+    #Lookupgrid .lookup-toggle-icon { margin-right: 4px; }
+    .lookup-status { display: inline-block; padding: 3px 8px; border-radius: 12px; font-weight: 600; }
+    .lookup-status.is-active { background: #e4f4eb; color: #205c3c; }
+    .lookup-status.is-inactive { background: #ebeff3; color: #46576a; }
+    .lookup-row-details { max-width: 760px; padding: 12px 16px; border: 1px solid #dbe7ef; border-radius: 6px; background: #f5f8fa; color: #223449; }
+    .lookup-row-details h2 { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+    .lookup-row-details dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 18px; margin: 0; }
+    .lookup-row-details dt { font-weight: 600; color: #465d70; }
+    .lookup-row-details dd { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .lookup-detail-wide { grid-column: 1 / -1; }
+    .lookup-popup .k-edit-form-container { width: 100%; }
+    .lookup-popup .k-edit-buttons { position: sticky; bottom: 0; z-index: 1; margin: 0; padding: 12px 20px; }
+    .lookup-editor { box-sizing: border-box; padding: 16px 20px; }
+    .lookup-editor h3 { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: #223449; }
+    .lookup-editor-section + .lookup-editor-section { margin-top: 18px; padding-top: 15px; border-top: 1px solid #dbe7ef; }
+    .lookup-editor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+    .lookup-editor label { display: block; margin-bottom: 4px; }
+    .lookup-field-help { display: block; margin-top: 4px; color: #465d70; }
+    .lookup-editor .k-widget, .lookup-editor .k-textbox { box-sizing: border-box; width: 100%; }
+    .lookup-field-wide { grid-column: 1 / -1; }
+    .lookup-message { margin: 0 0 12px; padding: 9px 12px; border-radius: 4px; background: #e4f4eb; color: #205c3c; }
+    .lookup-message.is-error { background: #fbe9e9; color: #8c2424; }
+    @@media (max-width: 560px) {
+        .lookup-editor-fields { grid-template-columns: minmax(0, 1fr); }
     }
 </style>
 
 <script>
-   
-    function enableOrDisableActive(e)
-    {
+    var lookupTypes = @Html.Raw(Json.Encode(EnumExtension.EnumToSelectList(typeof(LookUpTypes))));
+    var lookupEducationLevels = @Html.Raw(Json.Encode(ViewData["StandardEducationLevels"]));
+    var lookupEvaluationTypes = @Html.Raw(Json.Encode(EnumExtension.EnumToSelectList(typeof(EvaluationType))));
 
-        var row = $(e.target).closest("tr");
-        var grid = $("#Lookupgrid").data("kendoGrid");
-        var dataItem = grid.dataItem(row);
-        var id = dataItem.LookupId;
-        if (id.length !== 0 )
-        {
+    function lookupTypeText(value) {
+        return lookupChoiceText(lookupTypes, value) || String(value == null ? "" : value).replace(/_/g, " ");
+    }
 
-            $('#loading-image').show();
-            $.ajax({
-                url: '@Url.Action("EnableOrDisable", "Lookups",new { area= "Common" })',
+    function lookupTypeFilterItem(e) {
+        if (e.field === "all") return "<label><input type='checkbox' /> #= all #</label>";
+        return "<label><input type='checkbox' name='" + e.field + "' value='#: LookupType #' /> #: lookupTypeText(LookupType) #</label>";
+    }
 
-                data: { id: id},
-                type: 'POST',
-                cache: false,
-                success: function (result) {
-                r = result;
-                alert(r.Message);
-                $('#loading-image').hide();
-                grid.dataSource.read();
-                }
+    function lookupEducationLevelText(value) {
+        return lookupChoiceText(lookupEducationLevels, value);
+    }
 
-            });
+    function lookupDetailValue(value) {
+        return value == null || String(value).trim() === "" ? "—" : value;
+    }
 
+    function isEducationLookup(value) {
+        return value === "EDUCATION_LEVEL" || Number(value) === @((int)LookUpTypes.EDUCATION_LEVEL);
+    }
 
+    function isEvaluationLookup(value) {
+        return value === "EVALUATION_TYPE" || Number(value) === @((int)LookUpTypes.EVALUATION_TYPE);
+    }
+
+    function lookupChoiceText(choices, value) {
+        for (var i = 0; i < choices.length; i++) {
+            var choice = choices[i];
+            if (String(choice.Value) === String(value) || choice.Text.replace(/ /g, "_") === value) {
+                return choice.Text.replace(/_/g, " ");
+            }
+        }
+        return "";
+    }
+
+    function onLookupEdit(e) {
+        var popup = e.container.data("kendoWindow");
+        popup.wrapper.addClass("lookup-popup");
+        popup.title(e.model.isNew() ? "Add lookup" : "Edit lookup");
+        popup.setOptions({ width: Math.min(680, $(window).width() - 28), maxHeight: Math.max(220, $(window).height() - 80) });
+
+        var type = e.container.find("[name='LookupType']").data("kendoDropDownList");
+        var education = e.container.find("[name='StandardEducationLevel']").data("kendoDropDownList");
+        var rank = e.container.find("[name='Index']").data("kendoNumericTextBox");
+        var evaluation = e.container.find("[name='EvalutionType']").data("kendoDropDownList");
+
+        function showField(widget, visible) {
+            widget.element.closest(".lookup-conditional-field").prop("hidden", !visible);
+            widget.enable(visible);
         }
 
+        function updateFields() {
+            var value = type.value();
+            var isEducationLevel = isEducationLookup(value);
+            showField(education, isEducationLevel);
+            showField(rank, isEducationLevel);
+            showField(evaluation, isEvaluationLookup(value));
+        }
 
+        type.bind("change", updateFields);
+        updateFields();
+        popup.center();
     }
 
-    function sync_handler(e) {
-        this.read();
-
+    function clearLookupEditorMessage(e) {
+        e.container.find(".lookup-editor-message").empty().prop("hidden", true);
     }
 
-    function onUploadSuccess(e) {
-        $("#Lookupgrid").data("kendoGrid").dataSource.read();
-        $("#Lookupgrid").data("kendoGrid").refresh();
-    }
+    function onLookupGridError(e) {
+        var grid = $("#Lookupgrid").data("kendoGrid");
+        var message = $("#lookup-grid-message");
+        var errors = [];
 
-    function checkFileType(e) {
-        var files = e.files;
-
-        $.each(files, function () {
-
-            if (this.extension.toLowerCase() === ".xls" || this.extension.toLowerCase() === ".xlsx" || this.extension.toLowerCase() === ".xlsm") {
-
-            } else {
-                alert("Only .xls, .xlsx, .xlsm files can be uploaded!");
-                e.preventDefault();
+        if (grid.editable) {
+            message = grid.editable.element.find(".lookup-editor-message");
+            if (e.errors) {
+                grid.one("dataBinding", function (event) { event.preventDefault(); });
             }
+        } else if (grid.dataSource.hasChanges()) {
+            grid.dataSource.cancelChanges();
+        }
 
+        $.each(e.errors || {}, function (_, field) {
+            errors = errors.concat(field.errors || []);
+        });
+
+        showLookupMessage(message, errors.join(" ") || "The request failed. Please try again.", true);
+    }
+
+    function onLookupDataBound(e) {
+        var grid = e.sender;
+        grid.tbody.find(".k-grid-ToggleStatus").each(function () {
+            var button = $(this);
+            var item = grid.dataItem(button.closest("tr"));
+            var label = item.IsActive ? "Disable" : "Enable";
+            button.toggleClass("lookup-disable", item.IsActive)
+                .toggleClass("lookup-enable", !item.IsActive)
+                .text(label)
+                .prepend($("<span>", {
+                    "class": "lookup-toggle-icon fa " + (item.IsActive ? "fa-ban" : "fa-check"),
+                    "aria-hidden": "true"
+                }))
+                .attr("title", label + " lookup");
         });
     }
 
-    function DownLoadTemplate(e) {
-        try {
+    function showLookupMessage(element, text, isError) {
+        element.text(text).toggleClass("is-error", isError).prop("hidden", false);
+    }
 
+    function toggleLookupStatus(e) {
+        e.preventDefault();
+        var grid = this;
+        var button = $(e.currentTarget);
+        if (button.hasClass("k-state-disabled")) return;
 
-            var wnd = $("#AttachmentWindow").data("kendoWindow");
-            wnd.center().open();
-
-        } catch (ex) {
-            // alert("Please select the row!!");
-        }
-
+        var item = grid.dataItem(button.closest("tr"));
+        var message = $("#lookup-grid-message");
+        button.addClass("k-state-disabled").attr("aria-disabled", "true");
+        $.post('@Url.Action("EnableOrDisable", "Lookups", new { area = "Common" })', $.extend(sendForgery(), { id: item.LookupId }))
+            .done(function (result) {
+                showLookupMessage(message, result.Message, result.Status !== "OK");
+                if (result.Status === "OK") grid.dataSource.read();
+            })
+            .fail(function () {
+                showLookupMessage(message, "Could not change the lookup status. Please try again.", true);
+            })
+            .always(function () {
+                button.removeClass("k-state-disabled").removeAttr("aria-disabled");
+            });
     }
 </script>
-
-@(Html.Kendo().Window().Name("AttachmentWindow")
-    .Title(Resources.Templates)
-    .Visible(false)
-    .Modal(true)
-      .Content(@<text>
-
-        @(Html.Kendo().Grid<Attachment>()
-             .Name("AttachmentGrid")
-             .Columns(columns =>
-             {
-                 columns.Bound(c => c.Description).Width(200); //.Title("File Name").ClientTemplate((@Html.ActionLink("#=Description#", "DownloadFile", "DownloadDocument", new { filename = "#=Description#" }, null).ToHtmlString()));
-                 columns.Bound(c => c.FileType).ClientTemplate(Html.ActionLink("DownLoad", "DownloadTemplate", new { area = "HRM", filename = "#=Description#" }).ToHtmlString()).Width(200);
-
-
-             })
-
-              .Scrollable()
-              .Selectable()
-              .DataSource(dataSource => dataSource
-                  .Ajax()
-                       .Events(events => events.Error("error_handler(\"AttachmentGrid\")"))
-
-                  .Model(model => model.Id(p => p.AttachmentId))
-                  .Read(read => read.Action("Attachments_Read", "Attachment", new { Area = "Common", attachmentReferenceType = "TEMPLATE", id = 0 }).Data("sendForgery"))
-
-
-              )
-        )
-
-    </text>)
-.Width( 500)
-
-)
-

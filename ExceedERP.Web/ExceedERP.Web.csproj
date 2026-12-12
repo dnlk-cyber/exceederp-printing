@@ -8116,6 +8116,7 @@
     <Content Include="Areas\Maintenance\Views\ExternalMaintenancePaymentRequest\EditorTemplates\BusinessUnitEditor.cshtml" />
     <Content Include="Areas\Maintenance\Views\Shared\EditorTemplates\CostCategoryTemplate.cshtml" />
     <Content Include="Areas\Maintenance\Views\Shared\EditorTemplates\VehiclePartDamageTypeMapping.cshtml" />
+    <Content Include="Areas\Common\Views\Lookups\EditorTemplates\StandardEducationLevel.cshtml" />
     <None Include="Properties\PublishProfiles\Brana.pubxml" />
     <None Include="Properties\PublishProfiles\FolderProfile.pubxml" />
     <None Include="Properties\PublishProfiles\FolderProfile1.pubxml" />
