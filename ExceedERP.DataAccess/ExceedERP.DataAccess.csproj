@@ -161,6 +161,10 @@
     <Compile Include="Migrations\202612031252486_fleetFleetregistionmodelchagesMigration.Designer.cs">
       <DependentUpon>202612031252486_fleetFleetregistionmodelchagesMigration.cs</DependentUpon>
     </Compile>
+    <Compile Include="Migrations\202612120820292_lookupchanged.cs" />
+    <Compile Include="Migrations\202612120820292_lookupchanged.Designer.cs">
+      <DependentUpon>202612120820292_lookupchanged.cs</DependentUpon>
+    </Compile>
     <Compile Include="Migrations\Configuration.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
@@ -233,6 +237,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Migrations\202612031252486_fleetFleetregistionmodelchagesMigration.resx">
       <DependentUpon>202612031252486_fleetFleetregistionmodelchagesMigration.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Migrations\202612120820292_lookupchanged.resx">
+      <DependentUpon>202612120820292_lookupchanged.cs</DependentUpon>
     </EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
