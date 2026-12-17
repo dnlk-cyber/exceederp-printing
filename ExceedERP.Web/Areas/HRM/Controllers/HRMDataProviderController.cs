@@ -2355,7 +2355,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers
         }
         public ActionResult GetActiveAndInActiveEmployeesForDelegation()
         {
-            var list = db.Person_Employee.ToList();
+            var list = db.Person_Employee.Where(x=>x.IsPlaced).ToList();
 
             return Json(list.Select(p => new
             {

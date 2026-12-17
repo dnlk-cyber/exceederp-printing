@@ -1,0 +1,11 @@
+@model int
+@using ExceedERP.Core.Localization
+
+@(Html.Kendo().DropDownListFor(employeeId => employeeId)
+    .OptionLabel(Resources.Select)
+    .DataTextField("FullNameAmharic")
+    .DataValueField("EmployeeId")
+    .Filter("contains")
+    .ValuePrimitive(true)
+    .DataSource(source => source.Read(read => read.Action(
+        "GetActiveAndInActiveEmployeesForDelegation", "HRMDataProvider", new { area = "HRM" }))))

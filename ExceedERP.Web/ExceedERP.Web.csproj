@@ -1316,6 +1316,7 @@
     <Compile Include="Areas\FleetManagement\Controllers\FuelReqisition\FuelRequsitionItemController.cs" />
     <Compile Include="Areas\FleetManagement\Controllers\FuelReqisition\FuelRequsitionValidationController.cs" />
     <Compile Include="Areas\FleetManagement\Controllers\InsuranceCompany\InsuranceCompanyController.cs" />
+    <Compile Include="Areas\FleetManagement\Controllers\MegaMachineRegistrationController.cs" />
     <Compile Include="Areas\FleetManagement\Controllers\PrintFleetJobController.cs" />
     <Compile Include="Areas\FleetManagement\Controllers\RentalCompanyController.cs" />
     <Compile Include="Areas\FleetManagement\Controllers\SelfCare\EquipmentDemandSelfCareController.cs" />
@@ -3969,6 +3970,7 @@
     <Content Include="Areas\HRM\Views\AttendancesNew\Index.cshtml" />
     <Content Include="Areas\HRM\Views\ClearanceProvider\EditorTemplates\DepartmentAutoComplate.cshtml" />
     <Content Include="Areas\HRM\Views\Delegation\EditorTemplates\Employees.cshtml" />
+    <Content Include="Areas\HRM\Views\Delegation\EditorTemplates\DelegatingEmployee.cshtml" />
     <Content Include="Areas\HRM\Views\DepartmentNeedAssessment\EditorTemplates\Course.cshtml" />
     <Content Include="Areas\HRM\Views\DepartmentNeedAssessment\EditorTemplates\Department.cshtml" />
     <Content Include="Areas\HRM\Views\DepartmentNeedAssessment\EditorTemplates\EmployeeList.cshtml" />
@@ -8117,6 +8119,8 @@
     <Content Include="Areas\Maintenance\Views\Shared\EditorTemplates\CostCategoryTemplate.cshtml" />
     <Content Include="Areas\Maintenance\Views\Shared\EditorTemplates\VehiclePartDamageTypeMapping.cshtml" />
     <Content Include="Areas\Common\Views\Lookups\EditorTemplates\StandardEducationLevel.cshtml" />
+    <Content Include="Areas\FleetManagement\Views\MegaMachineRegistration\EditorTemplates\MegaMachineEditor.cshtml" />
+    <Content Include="Areas\FleetManagement\Views\MegaMachineRegistration\Index.cshtml" />
     <None Include="Properties\PublishProfiles\Brana.pubxml" />
     <None Include="Properties\PublishProfiles\FolderProfile.pubxml" />
     <None Include="Properties\PublishProfiles\FolderProfile1.pubxml" />

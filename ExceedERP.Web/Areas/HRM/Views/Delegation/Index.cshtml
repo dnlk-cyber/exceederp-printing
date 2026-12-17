@@ -20,7 +20,7 @@
            "/>"
            ).Width(120);
           //columns.ForeignKey(c => c.GLPeriodId, (IEnumerable)ViewData["PeriodList"], "GLPeriodId", "Name").EditorTemplateName("GLPeriodSelector").Width(120);
-          columns.ForeignKey(c => c.FromEmployeeId, (IEnumerable)ViewData["EmployeeList"], "EmployeeId", "FullNameaEnglish").EditorTemplateName("Employees").Filterable(ftb => ftb.Multi(true).Search(true)).Width(160);
+          columns.ForeignKey(c => c.FromEmployeeId, (IEnumerable)ViewData["EmployeeList"], "EmployeeId", "FullNameaEnglish").EditorTemplateName("DelegatingEmployee").Filterable(ftb => ftb.Multi(true).Search(true)).Width(160);
           columns.ForeignKey(c => c.EmployeeId, (IEnumerable)ViewData["EmployeeList"], "EmployeeId", "FullNameaEnglish").EditorTemplateName("Employees").Filterable(ftb => ftb.Multi(true).Search(true)).Width(160);
           if (useEthiopian)
           {
