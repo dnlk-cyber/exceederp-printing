@@ -271,10 +271,12 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                     var hrApproval = db.RequestesStatus.FirstOrDefault(x =>x.RequestId == leaveReq.LeaveRequestId 
                                                                             && x.Status == RequestStatus.APPROVE 
                                                                             && x.ReferenceType == "Leave");
+                    var isSubmittedCeoLeave = leaveReq.IsSendForApproval &&
+                        db.Placements.Any(p => p.EmployeeId == leaveReq.EmployeeId && p.isCurrent && p.CheckCEO);
 
                     if (requestesStatus.Status == RequestStatus.APPROVE)
                     {
-                        if (deptApproval == null)
+                        if (deptApproval == null && !isSubmittedCeoLeave)
                         {
                             ModelState.AddModelError("", "This request is not approved by the department, so you cannot approve it.");
                             return Json(new[] { requestesStatus }.ToDataSourceResult(request, ModelState));
@@ -328,6 +330,11 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                     }
                     else if (requestesStatus.Status == RequestStatus.DEPARTMENT_APPROVAL)
                     {
+                        if (isSubmittedCeoLeave)
+                        {
+                            ModelState.AddModelError("", "The CEO leave request goes directly to HR for approval.");
+                            return Json(new[] { requestesStatus }.ToDataSourceResult(request, ModelState));
+                        }
                         if (deptApproval != null)
                         {
                             ModelState.AddModelError("", "You have already approved this request as the department head.");
@@ -2204,11 +2211,13 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                     var hrapprove = db.RequestesStatus.FirstOrDefault(x =>
                        x.RequestId == leaveReq.LeaveRequestId && x.Status == RequestStatus.APPROVE && x.ReferenceType == "Leave");
 
-                    if (deptapp == null && requestesStatus.Status == RequestStatus.APPROVE)
+                    var isSubmittedCeoLeave = leaveReq.IsSendForApproval &&
+                        db.Placements.Any(p => p.EmployeeId == leaveReq.EmployeeId && p.isCurrent && p.CheckCEO);
+                    if (deptapp == null && !isSubmittedCeoLeave && requestesStatus.Status == RequestStatus.APPROVE)
                     {
                         ModelState.AddModelError("", "This request is not approved by department so You can not approve");
                     }
-                    if (deptapp != null && requestesStatus.Status == RequestStatus.DEPARTMENT_APPROVAL)
+                    if ((deptapp != null || isSubmittedCeoLeave) && requestesStatus.Status == RequestStatus.DEPARTMENT_APPROVAL)
                     {
                         ModelState.AddModelError("", "You Approved This Request before so Cannot approve again");
                     }

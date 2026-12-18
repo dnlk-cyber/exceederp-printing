@@ -40,7 +40,9 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
         {
             var branches = UserInformationHelper.GetUserBranchsAsInt(User.Identity.Name);
             var leave = db.LeaveRequest.SingleOrDefault(x => x.LeaveRequestId == id && branches.Contains(x.BranchId));
-            if (leave == null || leave.Type == LeaveType.ANNUAL || leave.IsVoid || !leave.IsDepartmentOnlineApproved)
+            if (leave == null || leave.Type == LeaveType.ANNUAL || leave.IsVoid ||
+                (!leave.IsDepartmentOnlineApproved && !(leave.IsSendForApproval &&
+                    db.Placements.Any(p => p.EmployeeId == leave.EmployeeId && p.isCurrent && p.CheckCEO))))
                 return Json(new { success = false, message = "This leave request cannot be voided." });
 
             if (leave.Type == LeaveType.SICK_LEAVE && db.Terminations.Any(x =>
@@ -248,16 +250,17 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             bool useProjectManagerApproval = workflowSetting != null && workflowSetting.UseProjectManagerApproval;
 
             // base query
+            var ceoIds = db.Placements.Where(p => p.isCurrent && p.CheckCEO).Select(p => p.EmployeeId);
             var leaveRequests = db.LeaveRequest.Where(lr =>
                 myBranches.Contains(lr.BranchId) &&
-                lr.IsDepartmentOnlineApproved);
+                (lr.IsDepartmentOnlineApproved || (ceoIds.Contains(lr.EmployeeId) && lr.IsSendForApproval)));
 
             // if company uses PM approval,
             // only show PM approved requests for final HR approval
             if (useProjectManagerApproval)
             {
                 leaveRequests = leaveRequests.Where(lr =>
-                    lr.IsProjectManagerApproved == true);
+                    lr.IsProjectManagerApproved == true || ceoIds.Contains(lr.EmployeeId));
             }
             var hrManagerSetting = db.CompanyApprovalSettings.FirstOrDefault(x => x.IsEnabled &&x.Module==Core.Domain.HRM.Company.ApprovalModule.Leave&& x.Role == Core.Domain.HRM.Company.ApprovalRole.HRManager);
 
@@ -265,7 +268,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             if (hrManagerEabled)
             {
                 leaveRequests = leaveRequests.Where(lr =>
-                    lr.IsHRManagerApproved == true);
+                    lr.IsHRManagerApproved == true || ceoIds.Contains(lr.EmployeeId));
             }
 
             // targeted correlated subquery instead of grouping the whole RequestesStatus table (was very slow on first load)

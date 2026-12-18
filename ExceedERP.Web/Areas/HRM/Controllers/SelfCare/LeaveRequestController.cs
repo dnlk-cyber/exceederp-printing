@@ -113,6 +113,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             var query = from lr in db.LeaveRequest.AsNoTracking()
                         where employeeIds.Contains(lr.EmployeeId)
                               && lr.IsSendForApproval
+                              && !db.Placements.Any(p => p.EmployeeId == lr.EmployeeId && p.isCurrent && p.CheckCEO)
                         let latestStatus = db.RequestesStatus
                             .Where(r => r.ReferenceType == "Leave" && r.RequestId == lr.LeaveRequestId)
                             .OrderByDescending(r => r.RequestStatusId)

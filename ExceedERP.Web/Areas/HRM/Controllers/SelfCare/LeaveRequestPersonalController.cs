@@ -100,7 +100,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             {
                 return Json(new { Message = "A voided leave request cannot be submitted.", Status = "Not-Ok" }, JsonRequestBehavior.AllowGet);
             }
-            bool isAlreadyWaitingForApproval = db.RequestesStatus.Any(x => x.RequestId == id && x.Status == RequestStatus.WAITING_FOR_APPROVAL);
+            bool isAlreadyWaitingForApproval = db.RequestesStatus.Any(x => x.RequestId == id &&
+                x.ReferenceType == "Leave" && x.Status == RequestStatus.WAITING_FOR_APPROVAL);
 
            
             if ((leaveRequest.IsSendForApproval || leaveRequest.IsDepartmentSendForApproval)
@@ -122,6 +123,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                     }, JsonRequestBehavior.AllowGet);
             }
            
+            var isCeoLeave = db.Placements.Any(p => p.EmployeeId == leaveRequest.EmployeeId && p.isCurrent && p.CheckCEO);
             var requestStatus = new RequestesStatus
             {
                 RequestId = id,
@@ -133,13 +135,30 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 DateReqStatAm = XAPI.EthiopicDateTime.GetEthiopicDate(DateTime.Now.Day, DateTime.Now.Month, DateTime.Now.Year)
             };
             leaveRequest.IsSendForApproval = true;
-            leaveRequest.IsDepartmentSendForApproval = true;
+            leaveRequest.IsDepartmentSendForApproval = !isCeoLeave;
             leaveRequest.SendForApprovalBy = User.Identity.Name;
             leaveRequest.Status = RequestStatus.WAITING_FOR_APPROVAL.ToString();
             leaveRequest.SendForApprovalTime = DateTime.Now;
             db.RequestesStatus.Add(requestStatus);
             db.Entry(leaveRequest).State = EntityState.Modified;
             db.SaveChanges();
+
+            if (isCeoLeave)
+            {
+                var hrApprovers = UserInformationHelper.GetUsersInRole(HrmConstants.HRLeaveApprover);
+                foreach (var approver in hrApprovers.Where(user =>
+                    UserInformationHelper.GetUserBranchsAsInt(user.UserName).Contains(leaveRequest.BranchId)))
+                {
+                    Notify.NotifyUser(new NotifModels
+                    {
+                        UserId = approver.UserName,
+                        Title = "CEO Leave Request",
+                        Message = "The CEO has a leave request that requires your approval.",
+                        URL = "/HRM/LeaveRequestStatus"
+                    });
+                }
+                return Json(new { Message = "Request successfully sent to HR for approval.", Status = "Success" }, JsonRequestBehavior.AllowGet);
+            }
 
             var empId = UserInformationHelper.GetEmployeeId(User.Identity.Name);
             var headId = EmployeeHelper.GetHeadId(empId);
@@ -2221,6 +2240,21 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 .ToList();
             foreach (var leaveRequest in leaveRequests)
             {
+                if (db.Placements.Any(p => p.EmployeeId == leaveRequest.EmployeeId && p.isCurrent && p.CheckCEO))
+                {
+                    var latest = db.RequestesStatus
+                        .Where(x => x.RequestId == leaveRequest.LeaveRequestId && x.ReferenceType == "Leave")
+                        .OrderByDescending(x => x.RequestStatusId)
+                        .Select(x => (RequestStatus?)x.Status).FirstOrDefault();
+                    if (latest == RequestStatus.WAITING_FOR_APPROVAL || latest == RequestStatus.APPROVE)
+                    {
+                        leaveRequest.IsSendForApproval = true;
+                        leaveRequest.IsOnlineApproved = latest == RequestStatus.APPROVE;
+                        db.SaveChanges();
+                    }
+                    continue;
+                }
+
                 var requestStatus = db.RequestesStatus.FirstOrDefault(x => x.RequestId == leaveRequest.LeaveRequestId && x.Status == RequestStatus.APPROVE && x.ReferenceType == "Leave");
                 if (requestStatus != null)
                 {
