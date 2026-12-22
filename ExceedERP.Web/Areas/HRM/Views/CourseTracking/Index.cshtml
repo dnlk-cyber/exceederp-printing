@@ -403,6 +403,19 @@
 </script>
 
 <script>
+    function courseTraineeEmployeeChanged(e) {
+        var employee = e.sender.dataItem();
+        var row = e.sender.element.closest("tr");
+        var grid = row.closest(".k-grid").data("kendoGrid");
+        var trainee = grid && grid.dataItem(row);
+        if (!trainee) return;
+
+        var level = employee && employee.EducationLevel ? employee.EducationLevel : null;
+        trainee.set("EducationLevel", level);
+        var dropdown = row.find("[name='EducationLevel']").data("kendoDropDownList");
+        if (dropdown) dropdown.value(level == null ? "" : level);
+    }
+
     function courseTrackingEdit(e) {
         var form = e.container.attr("data-course-tracking-editor", "true");
         form.data("courseTrackingModel", e.model);

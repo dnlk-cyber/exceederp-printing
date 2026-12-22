@@ -39,6 +39,31 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
             ViewData["EducationLevel"] = lookups;
         }
 
+        internal static Dictionary<int, int> GetTraineeEducationLevels(ExceedDbContext context, IEnumerable<int> employeeIds)
+        {
+            var ids = employeeIds.Distinct().ToList();
+            if (ids.Count == 0) return new Dictionary<int, int>();
+
+            var education =
+                from record in context.Education.AsNoTracking()
+                join level in context.Lookups.AsNoTracking() on record.EduLevel equals level.LookupId
+                where ids.Contains(record.EmployeeId) && level.LookupType == LookUpTypes.EDUCATION_LEVEL
+                select new { record.EmployeeId, record.EduLevel, record.IsHighLevel, record.To, record.EmpEduId };
+
+            return education.ToList()
+                .GroupBy(x => x.EmployeeId)
+                .ToDictionary(x => x.Key, x => x.OrderByDescending(e => e.IsHighLevel)
+                    .ThenByDescending(e => e.To)
+                    .ThenByDescending(e => e.EmpEduId)
+                    .First().EduLevel);
+        }
+
+        private int? GetTraineeEducationLevel(int employeeId)
+        {
+            var levels = GetTraineeEducationLevels(db, new[] { employeeId });
+            return levels.TryGetValue(employeeId, out var level) ? (int?)level : null;
+        }
+
         [AuthorizeRoles(HrmConstants.HRTrainingUser, HrmConstants.HRAdmin)]
         public ActionResult Trainee_Read([DataSourceRequest]DataSourceRequest request, int id)
         {
@@ -64,7 +89,15 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                 }
             }
 
-            IQueryable<Trainee> trainees = db.Trainee.Where(x => x.CourseTrackingId == id);
+            var trainees = db.Trainee.Where(x => x.CourseTrackingId == id).ToList();
+            var missing = trainees.Where(x => !x.EducationLevel.HasValue || x.EducationLevel.Value == 0).ToList();
+            var levels = GetTraineeEducationLevels(db, missing.Select(x => x.EmployeeId));
+            foreach (var trainee in missing)
+            {
+                if (levels.TryGetValue(trainee.EmployeeId, out var level))
+                    trainee.EducationLevel = level;
+            }
+            if (levels.Count > 0) db.SaveChanges();
             DataSourceResult result = trainees.ToDataSourceResult(request, trainee => new
             {
                 TraineeId = trainee.TraineeId,
@@ -116,7 +149,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                 {
                     CourseTrackingId = id,
                     EmployeeId = trainee.EmployeeId,
-                    EducationLevel = trainee.EducationLevel,
+                    EducationLevel = GetTraineeEducationLevel(trainee.EmployeeId) ?? trainee.EducationLevel,
                     IsCompleteTraining = trainee.IsCompleteTraining,
                     Remark = trainee.Remark
                 };
@@ -126,6 +159,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
 
                 trainee.TraineeId = entity.TraineeId;
                 trainee.CourseTrackingId = id;
+                trainee.EducationLevel = entity.EducationLevel;
 
                 if (trainee.IsCompleteTraining)
                 {
@@ -174,6 +208,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                     TraineeId = trainee.TraineeId,
                     CourseTrackingId = trainee.CourseTrackingId,
                     EmployeeId = trainee.EmployeeId,
+                    EducationLevel = GetTraineeEducationLevel(trainee.EmployeeId) ?? trainee.EducationLevel,
                     IsCompleteTraining = trainee.IsCompleteTraining,
                     Remark = trainee.Remark
                 };
@@ -181,6 +216,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                 db.Trainee.Attach(entity);
                 db.Entry(entity).State = EntityState.Modified;
                 db.SaveChanges();
+                trainee.EducationLevel = entity.EducationLevel;
 
                 if (trainee.IsCompleteTraining)
                 {

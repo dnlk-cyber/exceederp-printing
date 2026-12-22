@@ -117,7 +117,13 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
 
             var list = inputs.GetEmployees(User.Identity.Name);
             ViewData["EmployeeList"] = list.Where(x => x.IsActive);
-            return Json(list.Select(p => new { PersonId = p.PersonId, FullName = p.FullName }), JsonRequestBehavior.AllowGet);
+            var levels = TraineeController.GetTraineeEducationLevels(db, list.Select(x => x.PersonId));
+            return Json(list.Select(p => new
+            {
+                p.PersonId,
+                p.FullName,
+                EducationLevel = levels.TryGetValue(p.PersonId, out var level) ? (int?)level : null
+            }), JsonRequestBehavior.AllowGet);
         }
         public JsonResult GetProvider()
         {
@@ -352,10 +358,12 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                 return false;
             }
 
+            var educationLevels = TraineeController.GetTraineeEducationLevels(context, missingEmployees);
             context.Trainee.AddRange(missingEmployees.Select(employeeId => new Trainee
             {
                 CourseTrackingId = tracking.CourseTrackingId,
                 EmployeeId = employeeId,
+                EducationLevel = educationLevels.TryGetValue(employeeId, out var level) ? (int?)level : null,
                 IsCompleteTraining = false
             }));
             return true;
