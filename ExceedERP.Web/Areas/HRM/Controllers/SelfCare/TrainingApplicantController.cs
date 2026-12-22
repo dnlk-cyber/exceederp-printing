@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
@@ -59,102 +59,78 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
 
 
         }
+        private IQueryable<int> SubmittedTrainingRequestIds()
+        {
+            return db.RequestesStatus
+                .Where(x => x.ReferenceType == "Training")
+                .Select(x => x.RequestId);
+        }
+
+        private bool IsSubmitted(TrainingApplicant applicant)
+        {
+            return applicant.IsSendForApproval || applicant.IsDepartmentSendForApproval
+                || applicant.IsDepartmentOnlineApproved || applicant.IsOnlineApproved
+                || SubmittedTrainingRequestIds().Contains(applicant.TrainingApplicantId);
+        }
+
         public string CheckStatus(int masterId)
         {
-            var reques = db.RequestesStatus.Where(x => x.RequestId == masterId && x.ReferenceType == "Training").FirstOrDefault();
-            if (reques != null)
-            {
-                var checkApprove = db.RequestesStatus.Where(x => x.RequestId == masterId && x.ReferenceType == "Training" && x.Status == RequestStatus.APPROVE).FirstOrDefault();
-                if (checkApprove != null)
-                {
-                    return "approved";
-                }
-                var deptApproval = db.RequestesStatus.Where(x => x.RequestId == masterId && x.ReferenceType == "Training" && x.Status == RequestStatus.DEPARTMENT_APPROVAL).FirstOrDefault();
-                if (deptApproval != null)
-                {
-                    return "Dapproved";
-                }
-                return "true";
-            }
-            return "false";
+            var applicant = db.TrainingApplicants.Find(masterId);
+            if (applicant == null)
+                return "false";
+
+            if (applicant.IsOnlineApproved || db.RequestesStatus.Any(x => x.RequestId == masterId
+                && x.ReferenceType == "Training" && x.Status == RequestStatus.APPROVE))
+                return "approved";
+
+            if (applicant.IsDepartmentOnlineApproved || db.RequestesStatus.Any(x => x.RequestId == masterId
+                && x.ReferenceType == "Training" && x.Status == RequestStatus.DEPARTMENT_APPROVAL))
+                return "Dapproved";
+
+            return IsSubmitted(applicant) ? "true" : "false";
         }
-        public ActionResult SendForApproval()
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult SendForApproval(int id)
         {
-            var status =
-                     db.RequestesStatus.Where(x => x.RequestId == HRMInputs.RequestId && x.ReferenceType == HRMInputs.ReferenceType).ToList();
-            string messages = "";
-            if (status.Any())
+            using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
             {
-                foreach (var s in status)
-                {
-                    if (s.Status == RequestStatus.APPROVE)
-                    {
-                        messages = "The Request is already approved!!";
-                        return new JavaScriptResult() { Script = "alert('" + messages + "');" };
-                    }
-                    if (s.Status == RequestStatus.WAITING_FOR_APPROVAL)
-                    {
-                        messages = "The Request is already send for approval!!";
-                        return new JavaScriptResult() { Script = "alert('" + messages + "');" };
-                    }
+                var applicant = db.TrainingApplicants.Find(id);
+                if (applicant == null)
+                    return Json(new { Status = "Not-Ok", Message = "Training request not found." });
 
-                }
-            }
-            RequestesStatus requestesStatus;
-            db = new ExceedDbContext();
-            requestesStatus =
-                db.RequestesStatus.Where(
-                    x =>
-                        x.RequestId == HRMInputs.RequestId &&
-                        x.ReferenceType == HRMInputs.ReferenceType && x.Status == RequestStatus.WAITING_FOR_APPROVAL).FirstOrDefault();
-            db = new ExceedDbContext();
-            if (requestesStatus == null)
-            {
-                var entityy = new RequestesStatus
+                if (applicant.IsVoid)
+                    return Json(new { Status = "Not-Ok", Message = "This training request has been voided." });
+
+                if (IsSubmitted(applicant))
+                    return Json(new { Status = "AlreadySubmitted", Message = "This training request has already been submitted for approval." });
+
+                var now = DateTime.Now;
+                db.RequestesStatus.Add(new RequestesStatus
                 {
-                    RequestId = HRMInputs.RequestId,
-                    ReferenceType = HRMInputs.ReferenceType,
+                    RequestId = id,
+                    ReferenceType = "Training",
                     Status = RequestStatus.WAITING_FOR_APPROVAL,
-                    Date = DateTime.Now,
-                    DateReqStatAm = XAPI.EthiopicDateTime.GetEthiopicDate(DateTime.Now.Day, DateTime.Now.Month, DateTime.Now.Year)
-                };
+                    Date = now,
+                    DateReqStatAm = XAPI.EthiopicDateTime.GetEthiopicDate(now.Day, now.Month, now.Year)
+                });
 
-                db.RequestesStatus.Add(entityy);
+                applicant.IsSendForApproval = true;
+                applicant.SendForApprovalBy = User.Identity.Name;
+                applicant.SendForApprovalTime = now;
+                applicant.IsDepartmentSendForApproval = true;
+                applicant.DepartmentSendForApprovalBy = User.Identity.Name;
+                applicant.DepartmentSendForApprovalTime = now;
+                applicant.Status = RequestStatus.WAITING_FOR_APPROVAL.ToString();
+
                 db.SaveChanges();
+                transaction.Commit();
+
+                return Json(new { Status = "Success", Message = "Training request sent for approval." });
             }
-            else
-            {
-                var entity = new RequestesStatus
-                {
-                    RequestStatusId = requestesStatus.RequestStatusId,
-                    RequestId = requestesStatus.RequestId,
-                    ReferenceType = requestesStatus.ReferenceType,
-                    Status = requestesStatus.Status,
-                    Date = requestesStatus.Date,
-                    DateReqStatAm = XAPI.EthiopicDateTime.GetEthiopicDate(requestesStatus.Date.Day, requestesStatus.Date.Month, requestesStatus.Date.Year),
-                    Remark = requestesStatus.Remark
-                };
-
-                db.RequestesStatus.Attach(entity);
-                db.RequestesStatus.Remove(entity);
-                db.SaveChanges();
-                db = new ExceedDbContext();
-
-                var entityy = new RequestesStatus
-                {
-                    RequestId = HRMInputs.RequestId,
-                    ReferenceType = HRMInputs.ReferenceType,
-                    Status = RequestStatus.WAITING_FOR_APPROVAL,
-                    Date = DateTime.Now,
-                    DateReqStatAm = XAPI.EthiopicDateTime.GetEthiopicDate(DateTime.Now.Day, DateTime.Now.Month, DateTime.Now.Year)
-                };
-
-                db.RequestesStatus.Add(entityy);
-                db.SaveChanges();
-            }
-
-            return RedirectToAction("Index");
         }
+
         private void GetStatusType()
         {
             var ststus = Enum.GetValues(typeof(RequestStatus))
@@ -210,7 +186,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             //List<int> employeeids = EmployeeHelper.GetSubordinates(employeeid);
             //IQueryable<LeaveRequest> leaverequest = db.TrainingApplicants.Where(x => employeeids.Contains(x.EmployeeId)).OrderBy(x => x.RequestDate);
 
-            DataSourceResult result = trainingapplicants.ToDataSourceResult(request, trainingApplicant => new
+            var submittedIds = SubmittedTrainingRequestIds();
+            var query = trainingapplicants.Select(trainingApplicant => new
             {
                 TrainingApplicantId = trainingApplicant.TrainingApplicantId,
                 OrgStructureId = trainingApplicant.OrgStructureId,
@@ -220,6 +197,10 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 Remark = trainingApplicant.Remark,
                 Date = trainingApplicant.Date,
                 DateAmharic = trainingApplicant.DateAmharic,
+                IsSendForApproval = trainingApplicant.IsSendForApproval || trainingApplicant.IsDepartmentSendForApproval
+                    || trainingApplicant.IsDepartmentOnlineApproved || trainingApplicant.IsOnlineApproved
+                    || submittedIds.Contains(trainingApplicant.TrainingApplicantId),
+                trainingApplicant.IsVoid,
                 DepartmentSendForApprovalBy = trainingApplicant.DepartmentSendForApprovalBy,
                 DepartmentSendForApprovalTime = trainingApplicant.DepartmentSendForApprovalTime,
                 IsDepartmentSendForApproval = trainingApplicant.IsDepartmentSendForApproval,
@@ -232,6 +213,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 GlFisicalYearId = trainingApplicant.GlFisicalYearId,
 
             });
+
+            DataSourceResult result = query.ToDataSourceResult(request);
 
             return Json(result);
         }

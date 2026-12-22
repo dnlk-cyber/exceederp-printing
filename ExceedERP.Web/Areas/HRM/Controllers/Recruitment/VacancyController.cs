@@ -87,7 +87,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
 
             }
             ViewData["workunits"] = workUnits;
-            ViewData["mainCompanyStructure"] = db.MainCompanyStructures.ToList();
+            ViewData["mainCompanyStructure"] = db.MainCompanyStructures
+                .Select(x => new { x.OrgStructureId, x.Name }).OrderBy(x => x.Name).ToList();
             var branch = db.Branch.ToList();
             ViewData["Branches"] = branch;
 
@@ -244,6 +245,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                 RecruitmentPlanId = vaccancyPlan.RecruitmentPlanId,
                 JobTitle = vaccancyPlan.JobTitle,
                 Department = vaccancyPlan.Department,
+                CGPA = vaccancyPlan.CGPA,
                 NoOfVacant = vaccancyPlan.NoOfVacant,
                 Salary = vaccancyPlan.Salary,
                 InterviewSchedule = vaccancyPlan.InterviewSchedule,
@@ -462,6 +464,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                         OrgBranchName = defaultBranch,
                         JobTitle = position.JobTitle,
                         Department = vaccancyPlan.Department,
+                        CGPA = vaccancyPlan.CGPA,
                         NoOfVacant = position.Headcount,
                         Salary = vaccancyPlan.Salary,
                         InterviewSchedule = vaccancyPlan.InterviewSchedule,
@@ -565,6 +568,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                     ReportsTo = vaccancyPlan.ReportsTo,
                     JobTitle = vaccancyPlan.JobTitle,
                     Department = vaccancyPlan.Department,
+                    CGPA = vaccancyPlan.CGPA,
                     NoOfVacant = vaccancyPlan.NoOfVacant,
                     Salary = vaccancyPlan.Salary,
                     InterviewSchedule = vaccancyPlan.InterviewSchedule,

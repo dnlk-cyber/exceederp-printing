@@ -1,4 +1,4 @@
-﻿﻿using System;
+using System;
 using System.Collections.Generic;
 ﻿using System.Data.Entity;
 ﻿using System.Linq;
@@ -39,68 +39,72 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
         public ActionResult VoidNonAnnualLeave(int id)
         {
             var branches = UserInformationHelper.GetUserBranchsAsInt(User.Identity.Name);
-            var leave = db.LeaveRequest.SingleOrDefault(x => x.LeaveRequestId == id && branches.Contains(x.BranchId));
-            if (leave == null || leave.Type == LeaveType.ANNUAL || leave.IsVoid ||
-                (!leave.IsDepartmentOnlineApproved && !(leave.IsSendForApproval &&
-                    db.Placements.Any(p => p.EmployeeId == leave.EmployeeId && p.isCurrent && p.CheckCEO))))
-                return Json(new { success = false, message = "This leave request cannot be voided." });
-
-            if (leave.Type == LeaveType.SICK_LEAVE && db.Terminations.Any(x =>
-                x.EmployeeId == leave.EmployeeId && x.ApplicationDate == leave.From
-                && x.IsOnlineApproved && x.Reason.StartsWith("Leave days exceed ")))
+            using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
             {
-                return Json(new { success = false, message = "This sick leave triggered a termination. Resolve the termination before voiding the leave." });
+                var leave = db.LeaveRequest.SingleOrDefault(x => x.LeaveRequestId == id && branches.Contains(x.BranchId));
+                if (leave == null || leave.Type == LeaveType.ANNUAL || leave.IsVoid ||
+                    (!leave.IsOnlineApproved && !leave.IsDepartmentOnlineApproved && !(leave.IsSendForApproval &&
+                        db.Placements.Any(p => p.EmployeeId == leave.EmployeeId && p.isCurrent && p.CheckCEO))))
+                    return Json(new { success = false, message = "This leave request cannot be voided." });
+
+                if (leave.Type == LeaveType.SICK_LEAVE && db.Terminations.Any(x =>
+                    x.EmployeeId == leave.EmployeeId && x.ApplicationDate == leave.From
+                    && x.IsOnlineApproved && x.Reason.StartsWith("Leave days exceed ")))
+                {
+                    return Json(new { success = false, message = "This sick leave triggered a termination. Resolve the termination before voiding the leave." });
+                }
+
+                var requester = leave.RequesterId.HasValue
+                    ? UserInformationHelper.GetEmployeeUserId(leave.RequesterId.Value)
+                    : leave.CreatedBy;
+                if (string.IsNullOrWhiteSpace(requester))
+                    requester = leave.CreatedBy;
+                if (string.IsNullOrWhiteSpace(requester))
+                    requester = UserInformationHelper.GetEmployeeUserId(leave.EmployeeId);
+                if (string.IsNullOrWhiteSpace(requester))
+                    return Json(new { success = false, message = "The requester account could not be found." });
+
+                var now = DateTime.Now;
+                const string returnMessage = "HR voided this leave request and returned it to you. Submit a new request with the correct leave type if needed.";
+
+                var taken = db.Leaves.Where(x => x.RequestId == id
+                    && x.EmployeeId == leave.EmployeeId && x.LeaveType == leave.Type).ToList();
+                db.Leaves.RemoveRange(taken);
+                leave.IsVoid = true;
+                leave.VoidBy = User.Identity.Name;
+                leave.VoidTime = now;
+                leave.Status = "Voided";
+                leave.IsDepartmentSendForApproval = false;
+                leave.IsSendForApproval = false;
+                leave.IsDepartmentOnlineApproved = false;
+                leave.IsProjectManagerApproved = null;
+                leave.IsHRManagerApproved = null;
+                leave.IsOnlineApproved = false;
+
+                db.RequestesStatus.Add(new RequestesStatus
+                {
+                    RequestId = id,
+                    ReferenceType = "Leave",
+                    Status = RequestStatus.REJECT,
+                    Date = now,
+                    DateReqStatAm = XAPI.EthiopicDateTime.GetEthiopicDate(now.Day, now.Month, now.Year),
+                    ChangedBy = User.Identity.Name,
+                    ApproverId = UserInformationHelper.GetEmployeeId(User.Identity.Name),
+                    Remark = returnMessage
+                });
+                db.Notifications.Add(new ExceedERP.Core.Domain.Common.Notification
+                {
+                    SentTo = requester,
+                    Title = "Leave request returned",
+                    Details = $"Leave request #{id}. {returnMessage}",
+                    DetailsUrl = Url.Action("Index", "LeaveRequestPersonal", new { area = "HRM" }),
+                    Date = now
+                });
+                db.SaveChanges();
+                transaction.Commit();
+
+                return Json(new { success = true });
             }
-
-            var requester = leave.RequesterId.HasValue
-                ? UserInformationHelper.GetEmployeeUserId(leave.RequesterId.Value)
-                : leave.CreatedBy;
-            if (string.IsNullOrWhiteSpace(requester))
-                requester = leave.CreatedBy;
-            if (string.IsNullOrWhiteSpace(requester))
-                requester = UserInformationHelper.GetEmployeeUserId(leave.EmployeeId);
-            if (string.IsNullOrWhiteSpace(requester))
-                return Json(new { success = false, message = "The requester account could not be found." });
-
-            var now = DateTime.Now;
-            const string returnMessage = "HR voided this leave request and returned it to you. Submit a new request with the correct leave type if needed.";
-
-            var taken = db.Leaves.Where(x => x.RequestId == id
-                && x.EmployeeId == leave.EmployeeId && x.LeaveType == leave.Type).ToList();
-            db.Leaves.RemoveRange(taken);
-            leave.IsVoid = true;
-            leave.VoidBy = User.Identity.Name;
-            leave.VoidTime = now;
-            leave.Status = "Voided";
-            leave.IsDepartmentSendForApproval = false;
-            leave.IsSendForApproval = false;
-            leave.IsDepartmentOnlineApproved = false;
-            leave.IsProjectManagerApproved = null;
-            leave.IsHRManagerApproved = null;
-            leave.IsOnlineApproved = false;
-
-            db.RequestesStatus.Add(new RequestesStatus
-            {
-                RequestId = id,
-                ReferenceType = "Leave",
-                Status = RequestStatus.REJECT,
-                Date = now,
-                DateReqStatAm = XAPI.EthiopicDateTime.GetEthiopicDate(now.Day, now.Month, now.Year),
-                ChangedBy = User.Identity.Name,
-                ApproverId = UserInformationHelper.GetEmployeeId(User.Identity.Name),
-                Remark = returnMessage
-            });
-            db.Notifications.Add(new ExceedERP.Core.Domain.Common.Notification
-            {
-                SentTo = requester,
-                Title = "Leave request returned",
-                Details = $"Leave request #{id}. {returnMessage}",
-                DetailsUrl = Url.Action("Index", "LeaveRequestPersonal", new { area = "HRM" }),
-                Date = now
-            });
-            db.SaveChanges();
-
-            return Json(new { success = true });
         }
 
         private void PopulateViewData()
@@ -222,6 +226,9 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
 
         public string CheckStatus(int masterId)
         {
+            if (db.LeaveRequest.Any(x => x.LeaveRequestId == masterId && x.IsVoid))
+                return "voided";
+
             var reques = db.RequestesStatus.Where(x => x.RequestId == masterId && x.ReferenceType == "Leave").FirstOrDefault();
             if (reques != null)
             {
@@ -253,14 +260,18 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             var ceoIds = db.Placements.Where(p => p.isCurrent && p.CheckCEO).Select(p => p.EmployeeId);
             var leaveRequests = db.LeaveRequest.Where(lr =>
                 myBranches.Contains(lr.BranchId) &&
-                (lr.IsDepartmentOnlineApproved || (ceoIds.Contains(lr.EmployeeId) && lr.IsSendForApproval)));
+                (lr.IsDepartmentOnlineApproved || (ceoIds.Contains(lr.EmployeeId) && lr.IsSendForApproval) ||
+                 (lr.Type != LeaveType.ANNUAL && lr.IsOnlineApproved) ||
+                 (lr.IsVoid && lr.Type != LeaveType.ANNUAL && lr.Status == "Voided")));
 
             // if company uses PM approval,
             // only show PM approved requests for final HR approval
             if (useProjectManagerApproval)
             {
                 leaveRequests = leaveRequests.Where(lr =>
-                    lr.IsProjectManagerApproved == true || ceoIds.Contains(lr.EmployeeId));
+                    lr.IsProjectManagerApproved == true || ceoIds.Contains(lr.EmployeeId) ||
+                    (lr.Type != LeaveType.ANNUAL && lr.IsOnlineApproved) ||
+                    (lr.IsVoid && lr.Type != LeaveType.ANNUAL && lr.Status == "Voided"));
             }
             var hrManagerSetting = db.CompanyApprovalSettings.FirstOrDefault(x => x.IsEnabled &&x.Module==Core.Domain.HRM.Company.ApprovalModule.Leave&& x.Role == Core.Domain.HRM.Company.ApprovalRole.HRManager);
 
@@ -268,7 +279,9 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             if (hrManagerEabled)
             {
                 leaveRequests = leaveRequests.Where(lr =>
-                    lr.IsHRManagerApproved == true || ceoIds.Contains(lr.EmployeeId));
+                    lr.IsHRManagerApproved == true || ceoIds.Contains(lr.EmployeeId) ||
+                    (lr.Type != LeaveType.ANNUAL && lr.IsOnlineApproved) ||
+                    (lr.IsVoid && lr.Type != LeaveType.ANNUAL && lr.Status == "Voided"));
             }
 
             // targeted correlated subquery instead of grouping the whole RequestesStatus table (was very slow on first load)
@@ -303,6 +316,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                     IsChangeInDepartment = latestStatus == RequestStatus.DEPARTMENT_APPROVAL,
                     IsPending = latestStatus == RequestStatus.PEND,
                     IsRejected = latestStatus == RequestStatus.REJECT,
+                    IsWaiting = latestStatus == RequestStatus.WAITING_FOR_APPROVAL,
 
                     EmployeeCode = lr.Employee.EmployeeCode, // use navigation property instead of separate query
                    Day = lr.Day,
@@ -310,6 +324,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                     DepartmentSendForApprovalBy = lr.DepartmentSendForApprovalBy,
                     DepartmentSendForApprovalTime = lr.DepartmentSendForApprovalTime,
                     IsDepartmentSendForApproval = lr.IsDepartmentSendForApproval,
+                    IsSendForApproval = lr.IsSendForApproval,
                     DepartmentOnlineApprovedBy = lr.DepartmentOnlineApprovedBy,
                     DepartmentOnlineApprovedTime = lr.DepartmentOnlineApprovedTime,
                     IsDepartmentOnlineApproved = lr.IsDepartmentOnlineApproved,

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
 using System.Web.Mvc;
@@ -26,71 +26,63 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
             GetPeriod();
             PopulateViewData();
             TraininigPlans();
-            // TraininigPlans();
             return View();
         }
         private void PopulateViewData()
         {
-            var structres = db.MainCompanyStructures;
-            ViewData["organization"] = structres;
-
+            ViewData["organization"] = db.MainCompanyStructures.AsNoTracking()
+                .Select(x => new { x.OrgStructureId, x.Name }).ToList();
         }
+
         public JsonResult GetStructures()
         {
-            var courseList = db.MainCompanyStructures.AsQueryable().ToList();
-
-            return Json(courseList.Select(p => new
-            {
-                OrgStructureId = p.OrgStructureId,
-                Name = p.Name
-            }), JsonRequestBehavior.AllowGet);
+            var structures = db.MainCompanyStructures.AsNoTracking()
+                .Select(x => new { x.OrgStructureId, x.Name }).ToList();
+            return Json(structures, JsonRequestBehavior.AllowGet);
         }
+
         public JsonResult GetCourse()
         {
-            var courseList = db.Lookups.AsQueryable().ToList();
-            if (courseList.Any())
-            {
-                courseList = courseList.Where(l => l.LookupType == LookUpTypes.COURSE && l.IsActive).ToList();
-            }
-            ViewData["CourseList"] = courseList.Count > 0 ? courseList.ToList() : new List<Lookup>();
-            return Json(courseList.Select(p => new { LookupId = p.LookupId, Description = p.Description }), JsonRequestBehavior.AllowGet);
+            var courses = db.Lookups.AsNoTracking()
+                .Where(x => x.LookupType == LookUpTypes.COURSE && x.IsActive)
+                .Select(x => new { x.LookupId, x.Description }).ToList();
+            ViewData["CourseList"] = courses;
+            return Json(courses, JsonRequestBehavior.AllowGet);
         }
+
         public JsonResult GetTargetGroup()
         {
-            var targetGroupList = db.Lookups.AsQueryable().ToList();
-            if (targetGroupList.Count > 0)
-            {
-                targetGroupList = targetGroupList.Where(l => l.LookupType == LookUpTypes.TARGET_GROUP && l.IsActive).ToList();
-            }
-            ViewData["TargetGroupList"] = targetGroupList.Count > 0 ? targetGroupList.ToList() : new List<Lookup>();
-            return Json(targetGroupList.Select(p => new
-            {
-                LookupId = p.LookupId,
-                Description = p.Description
-            }), JsonRequestBehavior.AllowGet);
+            var groups = db.Lookups.AsNoTracking()
+                .Where(x => x.LookupType == LookUpTypes.TARGET_GROUP && x.IsActive)
+                .Select(x => new { x.LookupId, x.Description }).ToList();
+            ViewData["TargetGroupList"] = groups;
+            return Json(groups, JsonRequestBehavior.AllowGet);
         }
+
         public JsonResult GetProvider()
         {
-            var providerlist = db.Companies.AsQueryable().ToList();
-            if (providerlist.Any())
-            {
-                providerlist = providerlist.Where(c => c.Category == "1" && c.IsActive).ToList();
-            }
-            ViewData["Companies"] = providerlist.Count > 0 ? providerlist.ToList() : new List<MainCompany>();
-            return Json(providerlist.Select(p => new
-            {
-                MainCompanyId = p.MainCompanyId,
-                TradeName = p.TradeName
-            }), JsonRequestBehavior.AllowGet);
+            var providers = db.Companies.AsNoTracking()
+                .Where(x => x.Category == "1" && x.IsActive)
+                .Select(x => new { x.MainCompanyId, x.TradeName }).ToList();
+            ViewData["Companies"] = providers;
+            return Json(providers, JsonRequestBehavior.AllowGet);
         }
 
         private void TraininigPlans()
         {
-            // Approved summaries count even when the assessment flag was never set (approvals made before it was).
+            // Summary details are linked by AssesmentSummaryId, including older records
+            // whose optional Summary navigation property was never populated.
+            var approvedSummaries =
+                from detail in db.NeedAssessmentSummaryDetails
+                join summary in db.NeedAssessmentSummary
+                    on detail.AssesmentSummaryId equals summary.NeedAssessmentSummaryId
+                where summary.IsApproved
+                select new { detail.AssesmentId, summary.NeedAssessmentSummaryId, summary.CostPerPerson };
+
             var assessments = db.NeedAssessments
                 .Where(x => x.IsSummarized
                     && (x.IsThirdSendForApproval
-                        || db.NeedAssessmentSummaryDetails.Any(d => d.AssesmentId == x.AssesmentId && d.Summary.IsApproved)))
+                        || approvedSummaries.Any(summary => summary.AssesmentId == x.AssesmentId)))
                 .ToList();
             if (!assessments.Any()) return;
 
@@ -101,7 +93,11 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                                 .FirstOrDefault(x => x.LookupId == need.LookupId &&
                                 x.GlFiscalYearId==need.GlFiscalYearId);
                 var noOfPeople = trainigRequest.Select(x => x.EmployeeId).Distinct().Count();
-                var costPerPerson = db.NeedAssessmentSummaryDetails.Where(x => x.AssesmentId==need.AssesmentId).Distinct().FirstOrDefault()?.Summary.CostPerPerson??0;
+                var costPerPerson = approvedSummaries
+                    .Where(x => x.AssesmentId == need.AssesmentId)
+                    .OrderByDescending(x => x.NeedAssessmentSummaryId)
+                    .Select(x => (double?)x.CostPerPerson)
+                    .FirstOrDefault() ?? existingPlan?.CostPerPerson ?? 0;
                 if (existingPlan == null)
                 {
                     var entity = new TrainingPlan
@@ -109,6 +105,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                         GlFiscalYearId = need.GlFiscalYearId,
                         NoofTrainee = noOfPeople,
                         CostPerPerson = costPerPerson,
+                        Course = need.LookupId,
                         LookupId = need.LookupId,
                         BusinessUnitId = need.BusinessUnitId,
                         WorkUnit = need.OrgStructureId ?? 0,
@@ -126,6 +123,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                 }
                 else
                 {
+                    if (existingPlan.Course == 0) existingPlan.Course = need.LookupId;
                     existingPlan.NoofTrainee = noOfPeople;
                     existingPlan.CostPerPerson = costPerPerson;
                     existingPlan.TotalCost = (double) costPerPerson * noOfPeople;
@@ -140,14 +138,12 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
 
         private JsonResult GetPeriod()
         {
-            var periodList = db.GLFiscalYears.AsQueryable();
-
-
-
-            ViewData["PeriodList"] = periodList != null ? periodList.ToList() : new List<GlFiscalYear>();
-
-            return Json(periodList.Select(p => new { GlFiscalYearId = p.GlFiscalYearId, Name = p.Name }), JsonRequestBehavior.AllowGet);
+            var periods = db.GLFiscalYears.AsNoTracking()
+                .Select(x => new { x.GlFiscalYearId, x.Name }).ToList();
+            ViewData["PeriodList"] = periods;
+            return Json(periods, JsonRequestBehavior.AllowGet);
         }
+
         public ActionResult TrainingPlanDepartment_Read([DataSourceRequest]DataSourceRequest request)
         {
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Data.Entity;
 using System.Linq;
 using System.Web.Mvc;
@@ -39,6 +39,50 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             return latestStatus == RequestStatus.WAITING_FOR_APPROVAL
                 || latestStatus == RequestStatus.DEPARTMENT_APPROVAL
                 || latestStatus == RequestStatus.APPROVE;
+        }
+
+        internal static bool HasOverlappingRequest(ExceedDbContext db, LeaveRequest request, bool approvedOnly = false)
+        {
+            var from = request.From.Date;
+            var to = request.To.Date;
+            var candidates = db.LeaveRequest.AsNoTracking()
+                .Where(x => !x.IsVoid && x.EmployeeId == request.EmployeeId
+                    && x.LeaveRequestId != request.LeaveRequestId
+                    && (!approvedOnly || x.IsOnlineApproved)
+                    && DbFunctions.TruncateTime(x.From) <= to
+                    && DbFunctions.TruncateTime(x.To) >= from)
+                .ToList();
+            return candidates.Any(x => Overlaps(request, x));
+        }
+
+        internal static bool Overlaps(LeaveRequest first, LeaveRequest second)
+        {
+            if (first.EmployeeId != second.EmployeeId || second.IsVoid
+                || first.From.Date > second.To.Date || second.From.Date > first.To.Date)
+                return false;
+
+            // Only distinct half-day periods on the same day can share a date.
+            if (first.From.Date != first.To.Date || second.From.Date != second.To.Date
+                || first.Day != LeaveDay.Half_Day || second.Day != LeaveDay.Half_Day)
+                return true;
+
+            if (HasValidTimeRange(first) && HasValidTimeRange(second))
+                return first.FromTime.Value.TimeOfDay < second.ToTime.Value.TimeOfDay
+                    && second.FromTime.Value.TimeOfDay < first.ToTime.Value.TimeOfDay;
+
+            // Older half-day records may have only the morning/afternoon segment.
+            if (!first.FromTime.HasValue && !first.ToTime.HasValue
+                && !second.FromTime.HasValue && !second.ToTime.HasValue)
+                return first.MorningOrAfternoon == second.MorningOrAfternoon;
+
+            // Incomplete or mixed time information cannot establish distinct periods.
+            return true;
+        }
+
+        private static bool HasValidTimeRange(LeaveRequest request)
+        {
+            return request.FromTime.HasValue && request.ToTime.HasValue
+                && request.FromTime.Value.TimeOfDay < request.ToTime.Value.TimeOfDay;
         }
 
         // Returns the saved entity, or null when a rule failed (errors are added to modelState).
@@ -86,9 +130,16 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             leaveRequest.LookupId = placement.LookupId;
             leaveRequest.LeaveActionTypes = leaveRequest.Type != LeaveType.ANNUAL ? LeaveActionTypes.Without_Plan : leaveRequest.LeaveActionTypes;
 
-            Copy(leaveRequest, entity, employee, totalBalance, userName);
-            db.Entry(entity).State = EntityState.Modified;
-            db.SaveChanges();
+            using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
+            {
+                if (HasOverlappingRequest(db, leaveRequest))
+                    return Fail(modelState, "Your request overlaps with another existing leave request.");
+
+                Copy(leaveRequest, entity, employee, totalBalance, userName);
+                db.Entry(entity).State = EntityState.Modified;
+                db.SaveChanges();
+                transaction.Commit();
+            }
             return entity;
         }
 
@@ -246,11 +297,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             if (leaveRequest.LeaveDays > totalBalance && leaveRequest.Type == LeaveType.ANNUAL)
                 return Invalid(modelState, $"The requested leave days ({leaveRequest.LeaveDays}) cannot exceed the available leave balance ({totalBalance}).");
 
-            bool overlaps = db.LeaveRequest.Any(x => !x.IsVoid
-                && x.EmployeeId == leaveRequest.EmployeeId
-                && x.LeaveRequestId != entity.LeaveRequestId
-                && ((x.From <= leaveRequest.From && x.To >= leaveRequest.From) || (x.From <= leaveRequest.To && x.To >= leaveRequest.To)));
-            if (overlaps)
+            if (HasOverlappingRequest(db, leaveRequest))
                 return Invalid(modelState, "Your request overlaps with another existing leave request.");
 
             if (employee != null)

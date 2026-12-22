@@ -1,4 +1,4 @@
-﻿@using System.Collections
+@using System.Collections
 @using System.Security.AccessControl
 @using ExceedERP.Core.Domain.HRM.SelfCare
 @using ExceedERP.Core.Localization
@@ -90,9 +90,9 @@
                   {
                       items.Add().Text(Resources.HR_RequestStatus).Content(
                         @<text>
-                            # if (!IsSendForApproval){#
+                            # if (!IsSendForApproval && !IsVoid){#
 
-                            <a onclick='return sendForApproval("#=TrainingApplicantId#")' href=' \#' title="@Resources.HR_Send_For_Approval"><i class="fa fa-share-square fa-2x"></i></a>
+                            <a class="training-send-approval" onclick='return sendForApproval("#=TrainingApplicantId#", this)' href=' \#' title="@Resources.HR_Send_For_Approval"><i class="fa fa-share-square fa-2x"></i></a>
 
                             #}#
                             @(Html.Kendo().Grid<RequestesStatus>()
@@ -290,6 +290,9 @@
             cache: false,
             success: function (result) {
                 r = result;
+                if (r == "true" || r == "approved" || r == "Dapproved") {
+                    e.detailRow.find(".training-send-approval").remove();
+                }
                 if (r == "true") {
                     $(gridName).find(".k-toolbar").hide(); //hide toolbar
                     $(".k-grid-top", gridName).hide();
@@ -326,7 +329,8 @@
         for (var j = 0; j < rows.length; j++) {
             var row = $(rows[j]);
             var dataItem = e.sender.dataItem(row);
-            if (dataItem.IsSendForApproval === true || dataItem.IsDepartmentSendForApproval) {
+            if (!dataItem) continue;
+            if (dataItem.IsSendForApproval === true || dataItem.IsDepartmentSendForApproval || dataItem.IsVoid) {
 
                 row.css("background-color", "darkgrey");
                 row.find(".k-grid-edit").remove();
@@ -344,20 +348,29 @@
         }
     }
 
-     function sendForApproval(id) {
+    function sendForApproval(id, element) {
+        var button = $(element);
+        if (button.data("submitting")) return false;
+        button.data("submitting", true);
 
         $.ajax({
             type: "POST",
             url: '@Url.Action("SendForApproval", "TrainingApplicant", new { area = "HRM" })',
-            data: { id: id },
-            success: function(result) {
+            data: $.extend({ id: id }, sendForgery()),
+            success: function (result) {
+                if (result.Status === "Success" || result.Status === "AlreadySubmitted") {
+                    button.remove();
+                    $("#TrainingApplicantgrid").data("kendoGrid").dataSource.read();
+                }
                 alert(result.Message);
-                recordStatus = result.Status;
-                location.reload(true);
             },
-            error: function(result) {
-                alert(result.Message);
+            error: function () {
+                alert("The training request could not be sent for approval.");
+            },
+            complete: function () {
+                button.data("submitting", false);
             }
         });
+        return false;
     }
 </script>

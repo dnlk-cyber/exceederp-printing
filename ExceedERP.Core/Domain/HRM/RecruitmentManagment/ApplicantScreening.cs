@@ -1,4 +1,4 @@
-﻿using ExceedERP.Core.Domain.Common;
+using ExceedERP.Core.Domain.Common;
 using ExceedERP.Core.Localization;
 using System;
 using System.Collections.Generic;
@@ -32,6 +32,7 @@ namespace ExceedERP.Core.Domain.HRM.RecruitmentManagment
         public string Status { get; set; } 
      
         public bool IsProfileGenerated { get; set; }
+        public int? GeneratedEmployeeId { get; set; }
         public bool IsPassed { get; set; }
 
     }

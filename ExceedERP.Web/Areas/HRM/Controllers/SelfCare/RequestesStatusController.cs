@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
@@ -273,6 +273,13 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                                                                             && x.ReferenceType == "Leave");
                     var isSubmittedCeoLeave = leaveReq.IsSendForApproval &&
                         db.Placements.Any(p => p.EmployeeId == leaveReq.EmployeeId && p.isCurrent && p.CheckCEO);
+
+                    if (requestesStatus.Status == RequestStatus.APPROVE &&
+                        LeaveRequestEditService.HasOverlappingRequest(db, leaveReq, approvedOnly: true))
+                    {
+                        ModelState.AddModelError("", "Another approved leave request overlaps with these dates.");
+                        return Json(new[] { requestesStatus }.ToDataSourceResult(request, ModelState));
+                    }
 
                     if (requestesStatus.Status == RequestStatus.APPROVE)
                     {
@@ -2203,6 +2210,13 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
 
                 if (leaveReq != null)
                 {
+                    if (requestesStatus.Status == RequestStatus.APPROVE &&
+                        LeaveRequestEditService.HasOverlappingRequest(db, leaveReq, approvedOnly: true))
+                    {
+                        ModelState.AddModelError("", "Another approved leave request overlaps with these dates.");
+                        return Json(new[] { requestesStatus }.ToDataSourceResult(request, ModelState));
+                    }
+
                     var supervisorId = EmployeeHelper.GetSupervisor(leaveReq.EmployeeId);
                     var roleCheck = UserInformationHelper.CheckUserRole(User.Identity.Name, HrmConstants.HRDepartmentHead);
                     var roleCheckHR = UserInformationHelper.CheckUserRole(User.Identity.Name, HrmConstants.HRLeaveApprover);
@@ -3904,6 +3918,14 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
         public ActionResult RequestesStatus_Destroy([DataSourceRequest]DataSourceRequest request, RequestesStatus requestesStatus)
         {
             ModelState.Clear();
+            var storedStatus = db.RequestesStatus.AsNoTracking()
+                .FirstOrDefault(x => x.RequestStatusId == requestesStatus.RequestStatusId);
+            if (storedStatus != null && storedStatus.ReferenceType == "Leave" &&
+                db.LeaveRequest.Any(x => x.LeaveRequestId == storedStatus.RequestId && x.IsVoid))
+            {
+                ModelState.AddModelError("", "The approval history of a voided leave request cannot be deleted.");
+                return Json(new[] { requestesStatus }.ToDataSourceResult(request, ModelState));
+            }
             // to check One Person not to delete other person approval
             int empId = UserInformationHelper.GetEmployeeId(User.Identity.Name);
 

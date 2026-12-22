@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 using System.Data.Entity;
@@ -104,7 +104,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                     screening.Sex,
                     screening.Address,
                     screening.IsProfileGenerated,
-                    CanGenerateProfile = screening.Status != "Fail",
+                    screening.GeneratedEmployeeId,
+                    GeneratedEmployeeCode = GetGeneratedEmployeeCode(screening),
                     TotalResult = total,
                     PassOrFail = PassOrFail(db, screening.ApplicantScreeningId, vacancyId, total)
                 };
@@ -571,140 +572,162 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                 }, JsonRequestBehavior.AllowGet);
             }
         }
+        private string GetGeneratedEmployeeCode(ApplicantScreening screening)
+        {
+            if (!screening.GeneratedEmployeeId.HasValue)
+                return null;
+
+            var employeeId = screening.GeneratedEmployeeId.Value;
+            return db.Person_Employee.Where(x => x.EmployeeId == employeeId)
+                .Select(x => x.EmployeeCode).FirstOrDefault();
+        }
+
+        [HttpPost]
         public JsonResult GenerateProfile(int applicantScreeningId)
         {
-            var applicantScreening = db.ApplicantScreenings
-                .FirstOrDefault(x => x.ApplicantScreeningId == applicantScreeningId);
-
-            if (applicantScreening == null)
+            using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
             {
-                return Json(new
+                var applicantScreening = db.ApplicantScreenings
+                    .FirstOrDefault(x => x.ApplicantScreeningId == applicantScreeningId);
+
+                if (applicantScreening == null)
                 {
-                    Status = "FAIL",
-                    Message = "Employee not found."
-                });
-            }
+                    return Json(new
+                    {
+                        Status = "FAIL",
+                        Message = "Employee not found."
+                    });
+                }
 
-            if (applicantScreening.IsProfileGenerated)
-            {
-                return Json(new
+                if (applicantScreening.IsProfileGenerated)
                 {
-                    Status = "FAIL",
-                    Message = "Profile already generated."
-                });
-            }
+                    return Json(new
+                    {
+                        Status = "FAIL",
+                        Message = "Profile already generated. Employee code: " + (GetGeneratedEmployeeCode(applicantScreening) ?? "Unavailable (previously generated profile has no employee link).")
+                    });
+                }
 
-            var vacancyId = GetVacancyId(applicantScreening.ApplicantScreenResultId);
-            if (applicantScreening.Status == "Fail" ||
-                PassOrFail(db, applicantScreeningId, vacancyId, GetTotalResult(applicantScreeningId)) != "Pass")
-            {
-                return Json(new { Status = "FAIL", Message = "Only applicants who pass screening and the configured score threshold can generate a profile." });
-            }
-
-            var names = applicantScreening.ApplicantName?
-                .Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-
-            var fName = names?.Length > 0 ? names[0] : "Unknown";
-            var mName = names?.Length > 1 ? names[1] : "Unknown";
-            var lName = names?.Length > 2 ? names[2] : "Unknown";
-
-            var currentDate = DateTime.Now;
-            var birthDate = currentDate.AddYears(-applicantScreening.Age);
-
-            var profile = new Person_Employee
-            {
-                EmployeeCode = "Not Generated",
-
-                FirstNameEnglish = fName,
-                FirstName = fName,
-
-                MiddleNameEnglish = mName,
-                MiddleName = mName,
-
-                LastNameEnglish = lName,
-                LastName = lName,
-
-                Gender = applicantScreening.Sex,
-                Region = 0,
-                Religion = 0,
-                Status = 0,
-                IsActive = true,
-
-                DateCreated = currentDate,
-                DateOfBirth = birthDate,
-                HiredDate = currentDate,
-
-                HiredDateAmharic = XAPI.EthiopicDateTime.GetEthiopicDate(
-                    currentDate.Day,
-                    currentDate.Month,
-                    currentDate.Year),
-
-                DateOfBirthAm = XAPI.EthiopicDateTime.GetEthiopicDate(
-                    birthDate.Day,
-                    birthDate.Month,
-                    birthDate.Year)
-            };
-
-            db.Person_Employee.Add(profile);
-            db.SaveChanges();
-
-            var appEducations = db.ApplicantEducation
-                .Where(x => x.ApplicantDetailId == applicantScreening.ApplicantDetailId)
-                .ToList();
-
-            foreach (var edu in appEducations)
-            {
-                var education = new Education
+                var vacancyId = GetVacancyId(applicantScreening.ApplicantScreenResultId);
+                if (applicantScreening.Status == "Fail" ||
+                    PassOrFail(db, applicantScreeningId, vacancyId, GetTotalResult(applicantScreeningId)) != "Pass")
                 {
-                    EduLevel = edu.EducationLevelSettingId,
-                    EduField = edu.EducationFieldSettingId,
-                    OrganizationName = edu.EducationInstitution??"x",
-                    OrgAddress = edu?.Remark??"AA",
-                    EmployeeId = profile.EmployeeId,
-                    From = edu.GraduationDate,
-                    To = edu.GraduationDate.HasValue? edu.GraduationDate.Value:DateTime.Now
+                    return Json(new { Status = "FAIL", Message = "Only applicants who pass screening and the configured score threshold can generate a profile." });
+                }
+
+                var names = applicantScreening.ApplicantName?
+                    .Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+                var fName = names?.Length > 0 ? names[0] : "Unknown";
+                var mName = names?.Length > 1 ? names[1] : "Unknown";
+                var lName = names?.Length > 2 ? names[2] : "Unknown";
+
+                var currentDate = DateTime.Now;
+                var birthDate = currentDate.AddYears(-applicantScreening.Age);
+
+                var employeeCode = ExceedERP.Web.Areas.HRM.Controllers.Profile.EmployeeProfileController.GenerateEmployeeCode(db, currentDate);
+                if (!string.IsNullOrWhiteSpace(employeeCode) && db.Person_Employee.Any(x => x.EmployeeCode == employeeCode))
+                {
+                    return Json(new { Status = "FAIL", Message = "The generated employee code is already assigned. Check the employee code settings." });
+                }
+
+                var profile = new Person_Employee
+                {
+                    EmployeeCode = string.IsNullOrWhiteSpace(employeeCode) ? "Not Generated" : employeeCode,
+
+                    FirstNameEnglish = fName,
+                    FirstName = fName,
+
+                    MiddleNameEnglish = mName,
+                    MiddleName = mName,
+
+                    LastNameEnglish = lName,
+                    LastName = lName,
+
+                    Gender = applicantScreening.Sex,
+                    Region = 0,
+                    Religion = 0,
+                    Status = 0,
+                    IsActive = true,
+
+                    DateCreated = currentDate,
+                    DateOfBirth = birthDate,
+                    HiredDate = currentDate,
+
+                    HiredDateAmharic = XAPI.EthiopicDateTime.GetEthiopicDate(
+                        currentDate.Day,
+                        currentDate.Month,
+                        currentDate.Year),
+
+                    DateOfBirthAm = XAPI.EthiopicDateTime.GetEthiopicDate(
+                        birthDate.Day,
+                        birthDate.Month,
+                        birthDate.Year)
                 };
 
-                db.Education.Add(education);
-            }
+                db.Person_Employee.Add(profile);
+                db.SaveChanges();
 
-            var appExperiences = db.ApplicantExperience
-                .Where(x => x.ApplicantDetailId == applicantScreening.ApplicantDetailId)
-                .ToList();
+                var appEducations = db.ApplicantEducation
+                    .Where(x => x.ApplicantDetailId == applicantScreening.ApplicantDetailId)
+                    .ToList();
 
-            foreach (var exp in appExperiences)
-            {
-                if (!exp.From.HasValue || !exp.To.HasValue)
-                    continue;
-
-                var experience = new Experience
+                foreach (var edu in appEducations)
                 {
-                    EmployeeId = profile.EmployeeId,
-                    OrgFullAddress = "Hiring Company",
-                    Organozation = "Hiring Company",
-                    ClearanceDateTime = currentDate,
+                    var education = new Education
+                    {
+                        EduLevel = edu.EducationLevelSettingId,
+                        EduField = edu.EducationFieldSettingId,
+                        OrganizationName = edu.EducationInstitution??"x",
+                        OrgAddress = edu?.Remark??"AA",
+                        EmployeeId = profile.EmployeeId,
+                        From = edu.GraduationDate,
+                        To = edu.GraduationDate.HasValue? edu.GraduationDate.Value:DateTime.Now
+                    };
 
-                    From = exp.From.Value,
-                    FromExAmharic = HrHelper.GetECDate(exp.From.Value),
+                    db.Education.Add(education);
+                }
 
-                    To = exp.To.Value,
-                    ToExAmharic = HrHelper.GetECDate(exp.To.Value)
-                };
+                var appExperiences = db.ApplicantExperience
+                    .Where(x => x.ApplicantDetailId == applicantScreening.ApplicantDetailId)
+                    .ToList();
 
-                db.Experiences.Add(experience);
+                foreach (var exp in appExperiences)
+                {
+                    if (!exp.From.HasValue || !exp.To.HasValue)
+                        continue;
+
+                    var experience = new Experience
+                    {
+                        EmployeeId = profile.EmployeeId,
+                        OrgFullAddress = "Hiring Company",
+                        Organozation = "Hiring Company",
+                        ClearanceDateTime = currentDate,
+
+                        From = exp.From.Value,
+                        FromExAmharic = HrHelper.GetECDate(exp.From.Value),
+
+                        To = exp.To.Value,
+                        ToExAmharic = HrHelper.GetECDate(exp.To.Value)
+                    };
+
+                    db.Experiences.Add(experience);
+                }
+
+                applicantScreening.IsProfileGenerated = true;
+                applicantScreening.GeneratedEmployeeId = profile.EmployeeId;
+
+                db.Entry(applicantScreening).State = EntityState.Modified;
+
+                db.SaveChanges();
+
+                transaction.Commit();
+                return Json(new
+                {
+                    Status = "SUCCESS",
+                    Message = "Profile generated successfully. Employee code: " + profile.EmployeeCode
+                });
             }
-
-            applicantScreening.IsProfileGenerated = true;
-
-            db.Entry(applicantScreening).State = EntityState.Modified;
-
-            db.SaveChanges();
-
-            return Json(new
-            {
-                Status = "SUCCESS",
-                Message = "Profile generated successfully."
-            });
         }
         //public JsonResult GenerateProfile(int applicantScreeningId)
         //{

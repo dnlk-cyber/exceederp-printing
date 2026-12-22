@@ -17,6 +17,13 @@
     .leave-status-pending { background-color: #fbbf24; color: #451a03; }
     .leave-status-rejected { background-color: #b91c1c; }
     .leave-status-voided { background-color: #6d28d9; }
+
+    .k-grid tbody tr.row-editing { background-color: #f1f5f9 !important; }
+    .k-grid tbody tr.row-voided { background-color: #ede9fe !important; }
+    .k-grid tbody tr.row-editing:hover,
+    .k-grid tbody tr.row-editing.k-state-hover { background-color: #e2e8f0 !important; }
+    .k-grid tbody tr.row-voided:hover,
+    .k-grid tbody tr.row-voided.k-state-hover { background-color: #ddd6fe !important; }
 </style>
 
 <span class="leave-request-status leave-status-editing">Editing</span>
@@ -31,23 +38,23 @@
     function leaveRequestStatus(request) {
         var status = String(request.Status || "").trim().toUpperCase().replace(/\s+/g, "_");
         if (request.IsVoid || status === "VOIDED") return { key: "voided", label: "Voided" };
-        if (request.IsOnlineApproved || request.IsApproved || status === "APPROVE"
-            || status === "APPROVED" || status === "FINAL_APPROVED") {
+
+        // These flags represent the latest approval history entry.
+        if (request.IsApproved) return { key: "approved", label: "Final Approved" };
+        if (request.IsRejected) return { key: "rejected", label: "Rejected" };
+        if (request.IsPending) return { key: "pending", label: "Pending" };
+        if (request.IsChangeInDepartment) return { key: "dept-approved", label: "Department Approved" };
+        if (request.IsWaiting) return { key: "waiting", label: "Waiting for Approval" };
+
+        // Older requests may only have the saved status or workflow flags.
+        if (status === "REJECT" || status === "REJECTED") return { key: "rejected", label: "Rejected" };
+        if (status === "PEND" || status === "PENDING") return { key: "pending", label: "Pending" };
+        if (request.IsOnlineApproved || status === "APPROVE" || status === "APPROVED" || status === "FINAL_APPROVED")
             return { key: "approved", label: "Final Approved" };
-        }
-        if (request.IsRejected || status === "REJECT" || status === "REJECTED") {
-            return { key: "rejected", label: "Rejected" };
-        }
-        if (request.IsPending || status === "PEND" || status === "PENDING") {
-            return { key: "pending", label: "Pending" };
-        }
-        if (request.IsDepartmentOnlineApproved || request.IsChangeInDepartment
-            || status === "DEPARTMENT_APPROVAL" || status === "DEPARTMENT_APPROVED") {
+        if (request.IsDepartmentOnlineApproved || status === "DEPARTMENT_APPROVAL" || status === "DEPARTMENT_APPROVED")
             return { key: "dept-approved", label: "Department Approved" };
-        }
-        if (request.IsWaiting || request.IsSendForApproval || request.IsDepartmentSendForApproval || status === "WAITING_FOR_APPROVAL") {
+        if (request.IsSendForApproval || request.IsDepartmentSendForApproval || status === "WAITING_FOR_APPROVAL")
             return { key: "waiting", label: "Waiting for Approval" };
-        }
         return { key: "editing", label: "Editing" };
     }
 

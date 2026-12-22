@@ -1,4 +1,4 @@
-﻿@using System.Collections
+@using System.Collections
 @using ExceedERP.Core.Domain.HRM.TrainingEducation
 @using ExceedERP.Core.Localization
 @{
@@ -71,8 +71,8 @@
           .ColumnMenu()
                  .Events(e =>
                  {
-                     e.Save("GetDate");
-                     e.Edit("GetDate");
+                     e.Save("courseTrackingSave");
+                     e.Edit("courseTrackingEdit");
                  })
              .Pageable(pageable => pageable
                   .Input(true)
@@ -403,34 +403,100 @@
 </script>
 
 <script>
-    function GetDate() {
-
-        var x = AssignDate();
-        var y = x;
-        $("#FromAmharic").trigger("change");
-        $("#ToAmharic").trigger("change");
-        for (var o in y) {
-            $.ajax({
-                contentType: "application/json; charset=utf-8",
-                url: '@Url.Action("SetDate", "CourseTracking")',
-                data: { name: y[o].id, value: y[o].date },
-                type: 'GET',
-                cache: false,
-                success: function (result) {
-                    r = result;
-                }
-
-            });
+    function courseTrackingEdit(e) {
+        var form = e.container.attr("data-course-tracking-editor", "true");
+        form.data("courseTrackingModel", e.model);
+        if (e.model.TrainingPlanId) {
+            loadTrainingPlanDefaults(form, e.model, Number(e.model.TrainingPlanId), false);
         }
     }
 
-</script>
-<script>
-    function AssignDate() {
-        var list = AssignDates();
-        return list;
+    function trainingPlanChanged(e) {
+        var form = e.sender.element.closest("[data-course-tracking-editor]");
+        var model = form.data("courseTrackingModel");
+        if (!model) return;
+
+        var planId = Number(e.sender.value()) || null;
+        model.set("TrainingPlanId", planId);
+        loadTrainingPlanDefaults(form, model, planId, true);
     }
 
+    function lockTrainingPlanFields(form, hasPlan, hasDates, hasProvider) {
+        ["GlFiscalYearId", "LookupId", "MainCompanyId"].forEach(function (field) {
+            var dropdown = form.find("[name='" + field + "']").data("kendoDropDownList");
+            if (dropdown) dropdown.readonly(hasPlan && (field !== "MainCompanyId" || hasProvider));
+        });
+        form.find("[name='Cost'], [name='NoOfTrainee']").prop("readonly", hasPlan);
+        ["From", "To"].forEach(function (field) {
+            var picker = form.find("[name='" + field + "']").data("kendoDatePicker");
+            if (picker) picker.readonly(hasDates);
+        });
+        form.find(".course-date-picker").toggle(!hasDates);
+    }
+
+    function setTrainingPlanDates(form, model, plan) {
+        model.set("From", plan.From ? kendo.parseDate(plan.From, "yyyy-MM-dd") : null);
+        model.set("To", plan.To ? kendo.parseDate(plan.To, "yyyy-MM-dd") : null);
+        model.set("FromAmharic", plan.FromAmharic || "");
+        model.set("ToAmharic", plan.ToAmharic || "");
+        form.find("[name='FromAmharic']").val(model.FromAmharic);
+        form.find("[name='ToAmharic']").val(model.ToAmharic);
+    }
+
+    function loadTrainingPlanDefaults(form, model, planId, changed) {
+        var version = (form.data("planVersion") || 0) + 1;
+        form.data("planVersion", version);
+        var message = form.find(".course-plan-message");
+        form.data("planLoading", false).data("planError", false);
+
+        if (!planId) {
+            lockTrainingPlanFields(form, false, false, false);
+            message.text("");
+            return;
+        }
+
+        form.data("planLoading", true);
+        message.text("Loading approved plan...");
+        $.getJSON('@Url.Action("GetApprovedPlanDefaults", "CourseTracking", new { area = "HRM" })', { id: planId })
+            .done(function (result) {
+                if (form.data("planVersion") !== version) return;
+                if (!result.Success) {
+                    form.data("planError", true);
+                    message.text(result.Message);
+                    return;
+                }
+
+                model.set("GlFiscalYearId", result.GlFiscalYearId);
+                model.set("LookupId", result.LookupId);
+                if (result.MainCompanyId != null) model.set("MainCompanyId", result.MainCompanyId);
+                model.set("NoOfTrainee", result.NoOfTrainee);
+                model.set("Cost", result.Cost);
+
+                var hasDates = !!(result.From && result.To);
+                if (hasDates || changed) setTrainingPlanDates(form, model, result);
+                lockTrainingPlanFields(form, true, hasDates, result.MainCompanyId != null);
+                message.text(hasDates ? "" : "No dates were scheduled in this plan. Select the training dates.");
+            })
+            .fail(function () {
+                if (form.data("planVersion") !== version) return;
+                form.data("planError", true);
+                message.text("Could not load the approved plan. Select it again.");
+            })
+            .always(function () {
+                if (form.data("planVersion") === version) form.data("planLoading", false);
+            });
+    }
+
+    function courseTrackingSave(e) {
+        if (e.container.data("planLoading") || e.container.data("planError")) {
+            e.preventDefault();
+            return;
+        }
+        ["FromAmharic", "ToAmharic"].forEach(function (field) {
+            var input = e.container.find("[name='" + field + "']");
+            if (input.length) e.model.set(field, input.val());
+        });
+    }
 </script>
 <script>
     function Branch() {

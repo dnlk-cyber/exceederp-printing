@@ -1,6 +1,7 @@
-﻿@using Kendo.Mvc.UI
+@using Kendo.Mvc.UI
 @using ExceedERP.Core.Localization
 @model ExceedERP.Core.Domain.HRM.TrainingEducation.CourseTracking
+@{ bool useEthiopian = ViewData["isEthiopicDate"] as bool? ?? false; }
 
 <div class="form">
 <div class="row fullrow">
@@ -72,12 +73,14 @@
 
                       .DataTextField("Name")
                       .DataValueField("TrainingPlanId")
+                      .Events(e => e.Change("trainingPlanChanged"))
                       .DataSource(dataSource =>
                       {
                           dataSource.Read(read => read.Action("GetTrainingPlan", "HRMDataProvider", new { area = "HRM" }))
                               .ServerFiltering(false);
                       })
                       )
+                <span class="text-muted course-plan-message" role="status"></span>
             </div>
         </div>
 
@@ -130,24 +133,42 @@
     </div>
     <div class="col-md-4 ro1">
 
-        <div class="form-group">
-            @Html.LabelFor(model => model.FromAmharic, htmlAttributes: new { @class = "control-label col-md-8" })
-            <div class="col-md-10">
-                @Html.TextBoxFor(m => m.FromAmharic, htmlAttributes: new { disabled = "disabled", @class = "et-popup-picker" }) <img src="~/Scripts/etp/images/calendar-blue.gif" onclick="SelectDate(this)" />
-
-                @Html.ValidationMessageFor(model => model.FromAmharic, "", new { @class = "text-danger" })
+        @if (useEthiopian)
+        {
+            <div class="form-group">
+                @Html.LabelFor(model => model.FromAmharic, htmlAttributes: new { @class = "control-label col-md-8" })
+                <div class="col-md-10">
+                    @Html.TextBoxFor(m => m.FromAmharic, new { @readonly = "readonly", @class = "et-popup-picker" })
+                    <img class="course-date-picker" src="~/Scripts/etp/images/calendar-blue.gif" onclick="SelectDate(this)" alt="Calendar" />
+                    @Html.ValidationMessageFor(model => model.FromAmharic, "", new { @class = "text-danger" })
+                </div>
             </div>
-        </div>
-
-        <div class="form-group">
-
-            @Html.LabelFor(model => model.ToAmharic, htmlAttributes: new { @class = "control-label col-md-8" })
-            <div class="col-md-10">
-                @Html.TextBoxFor(m => m.ToAmharic, htmlAttributes: new { disabled = "disabled", @class = "et-popup-picker" }) <img src="~/Scripts/etp/images/calendar-blue.gif" onclick="SelectDate(this)" />
-
-                @Html.ValidationMessageFor(model => model.ToAmharic, "", new { @class = "text-danger" })
+            <div class="form-group">
+                @Html.LabelFor(model => model.ToAmharic, htmlAttributes: new { @class = "control-label col-md-8" })
+                <div class="col-md-10">
+                    @Html.TextBoxFor(m => m.ToAmharic, new { @readonly = "readonly", @class = "et-popup-picker" })
+                    <img class="course-date-picker" src="~/Scripts/etp/images/calendar-blue.gif" onclick="SelectDate(this)" alt="Calendar" />
+                    @Html.ValidationMessageFor(model => model.ToAmharic, "", new { @class = "text-danger" })
+                </div>
             </div>
-        </div>
+        }
+        else
+        {
+            <div class="form-group">
+                @Html.LabelFor(model => model.From, htmlAttributes: new { @class = "control-label col-md-8" })
+                <div class="col-md-10">
+                    @(Html.Kendo().DatePickerFor(model => model.From).Format("yyyy-MM-dd"))
+                    @Html.ValidationMessageFor(model => model.From, "", new { @class = "text-danger" })
+                </div>
+            </div>
+            <div class="form-group">
+                @Html.LabelFor(model => model.To, htmlAttributes: new { @class = "control-label col-md-8" })
+                <div class="col-md-10">
+                    @(Html.Kendo().DatePickerFor(model => model.To).Format("yyyy-MM-dd"))
+                    @Html.ValidationMessageFor(model => model.To, "", new { @class = "text-danger" })
+                </div>
+            </div>
+        }
 
         <div class="form-group">
             @Html.LabelFor(model => model.NoOfTrainee, htmlAttributes: new { @class = "control-label col-md-8" })

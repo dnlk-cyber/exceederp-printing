@@ -106,6 +106,7 @@ namespace ExceedERP.Reporting.HRM.HRM
             // detailSection1
             // 
             this.detailSection1.Height = Telerik.Reporting.Drawing.Unit.Inch(4D);
+            this.detailSection1.KeepTogether = false;
             this.detailSection1.Items.AddRange(new Telerik.Reporting.ReportItemBase[] {
             this.table1,
             this.textBox43,
@@ -173,21 +174,21 @@ namespace ExceedERP.Reporting.HRM.HRM
             this.textBox23.Name = "textBox23";
             this.textBox23.Size = new Telerik.Reporting.Drawing.SizeU(Telerik.Reporting.Drawing.Unit.Inch(3.3729166984558105D), Telerik.Reporting.Drawing.Unit.Inch(0.20000000298023224D));
             this.textBox23.StyleName = "Normal.TableBody";
-            this.textBox23.Value = "= Fields.JobtitleName";
+            this.textBox23.Value = "= Fields.JobTitle";
             // 
             // textBox37
             // 
             this.textBox37.Name = "textBox37";
             this.textBox37.Size = new Telerik.Reporting.Drawing.SizeU(Telerik.Reporting.Drawing.Unit.Inch(2.5916671752929688D), Telerik.Reporting.Drawing.Unit.Inch(0.20000000298023224D));
             this.textBox37.StyleName = "Normal.TableBody";
-            this.textBox37.Value = "= Fields.Responsibility";
+            this.textBox37.Value = "= Fields.Experience";
             // 
             // textBox38
             // 
             this.textBox38.Name = "textBox38";
             this.textBox38.Size = new Telerik.Reporting.Drawing.SizeU(Telerik.Reporting.Drawing.Unit.Inch(2.2687509059906006D), Telerik.Reporting.Drawing.Unit.Inch(0.20000000298023224D));
             this.textBox38.StyleName = "Normal.TableBody";
-            this.textBox38.Value = "= Fields.Salary";
+            this.textBox38.Value = "= Fields.Description";
             // 
             // textBox2
             // 
@@ -296,17 +297,19 @@ namespace ExceedERP.Reporting.HRM.HRM
             // 
             // htmlTextBox1
             // 
-            this.htmlTextBox1.Location = new Telerik.Reporting.Drawing.PointU(Telerik.Reporting.Drawing.Unit.Inch(6D), Telerik.Reporting.Drawing.Unit.Inch(2.7000000476837158D));
+            this.htmlTextBox1.Location = new Telerik.Reporting.Drawing.PointU(Telerik.Reporting.Drawing.Unit.Inch(0.4D), Telerik.Reporting.Drawing.Unit.Inch(2.75D));
             this.htmlTextBox1.Name = "htmlTextBox1";
-            this.htmlTextBox1.Size = new Telerik.Reporting.Drawing.SizeU(Telerik.Reporting.Drawing.Unit.Inch(3.6000003814697266D), Telerik.Reporting.Drawing.Unit.Inch(0.3999999463558197D));
-            this.htmlTextBox1.Value = "Job Requirement;&nbsp; {Fields.JobRequirement}";
+            this.htmlTextBox1.KeepTogether = false;
+            this.htmlTextBox1.Size = new Telerik.Reporting.Drawing.SizeU(Telerik.Reporting.Drawing.Unit.Inch(4D), Telerik.Reporting.Drawing.Unit.Inch(0.6D));
+            this.htmlTextBox1.Value = "<b>Job Requirement:</b><br />{Fields.JobRequirement}";
             // 
             // htmlTextBox2
             // 
-            this.htmlTextBox2.Location = new Telerik.Reporting.Drawing.PointU(Telerik.Reporting.Drawing.Unit.Inch(0.4251556396484375D), Telerik.Reporting.Drawing.Unit.Inch(2.5D));
+            this.htmlTextBox2.Location = new Telerik.Reporting.Drawing.PointU(Telerik.Reporting.Drawing.Unit.Inch(6D), Telerik.Reporting.Drawing.Unit.Inch(2.75D));
             this.htmlTextBox2.Name = "htmlTextBox2";
-            this.htmlTextBox2.Size = new Telerik.Reporting.Drawing.SizeU(Telerik.Reporting.Drawing.Unit.Inch(3.9748446941375732D), Telerik.Reporting.Drawing.Unit.Inch(0.40000024437904358D));
-            this.htmlTextBox2.Value = "Responsibility : {Fields.Responsibility}";
+            this.htmlTextBox2.KeepTogether = false;
+            this.htmlTextBox2.Size = new Telerik.Reporting.Drawing.SizeU(Telerik.Reporting.Drawing.Unit.Inch(3.6D), Telerik.Reporting.Drawing.Unit.Inch(0.6D));
+            this.htmlTextBox2.Value = "<b>Responsibility:</b><br />{Fields.Responsibility}";
             // 
             // vacacncyobjectDataSource
             // 

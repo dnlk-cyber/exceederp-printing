@@ -2100,6 +2100,11 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Profile
         }
         public string GenerateEmployeeCode(DateTime date)
         {
+            return GenerateEmployeeCode(db, date);
+        }
+
+        internal static string GenerateEmployeeCode(ExceedDbContext db, DateTime date)
+        {
             var empCode = "";
             var name = "";
             var sequenceNo = 0;

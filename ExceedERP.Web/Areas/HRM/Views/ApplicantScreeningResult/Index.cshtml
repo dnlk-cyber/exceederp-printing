@@ -1,4 +1,4 @@
-﻿@using System.Collections
+@using System.Collections
 @using ExceedERP.Core.Domain.HRM.RecruitmentManagment
 @using ExceedERP.Core.Localization
 @{
@@ -147,7 +147,7 @@
 
                        columns.Command(command =>
                        {
-                           command.Custom("pass").Text("Generate profile ").Click("Pass").IconClass("k-icon k-i-check").HtmlAttributes(new { @class = "btn btn-primary ", title = "Generate profile for this applicant ", });
+                           command.Custom("pass").Text("Create Profile").Click("Pass").IconClass("k-icon k-i-check").HtmlAttributes(new { @class = "btn btn-primary ", title = "Generate profile for this applicant ", });
                        });
                    })
                      .ToolBar(toolbar =>
@@ -508,7 +508,12 @@
     function Pass(e) {
         e.preventDefault();
         var applicant = this.dataItem($(e.currentTarget).closest("tr"));
-        if (!applicant || !confirm("Generate a profile for this applicant?")) return;
+        if (!applicant) return;
+        if (applicant.IsProfileGenerated) {
+            alert("Profile already generated. Employee code: " + (applicant.GeneratedEmployeeCode || "Unavailable"));
+            return;
+        }
+        if (!confirm("Generate a profile for this applicant?")) return;
 
         var grid = this;
         $.post('@Url.Action("GenerateProfile", "ApplicantScreeningResult")', {
@@ -525,7 +530,13 @@
 
     function updateApplicantScreeningRow(row, applicant) {
         var passed = applicant.PassOrFail === "Pass";
-        row.find(".k-grid-pass").toggle(passed && applicant.CanGenerateProfile && !applicant.IsProfileGenerated);
+        var button = row.find(".k-grid-pass");
+        button.toggle(passed || applicant.IsProfileGenerated);
+        if (applicant.IsProfileGenerated) {
+            button.text("Already generated - " + (applicant.GeneratedEmployeeCode || "Employee code unavailable"));
+        } else {
+            button.text("Create Profile");
+        }
         row.css("background-color", passed ? "lightGreen" : applicant.PassOrFail === "Fail" ? "gray" : "");
     }
 

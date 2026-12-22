@@ -28,6 +28,7 @@
                 columns.ForeignKey(c => c.StepId, (IEnumerable)ViewData["StepList"], "StepId", "StepName").EditorTemplateName("Step").Filterable(ftb => ftb.Multi(true).Search(true)).Width(100);
                 columns.Bound(c => c.Salary).Width(80);
                 columns.Bound(c => c.TotalYearOfExperience).Width(80);
+                columns.Bound(c => c.CGPA).Width(90);
                 if (useEthiopian)
                 {
                     columns.Bound(c => c.FromVacAm).EditorTemplateName("Calander").Width(150);

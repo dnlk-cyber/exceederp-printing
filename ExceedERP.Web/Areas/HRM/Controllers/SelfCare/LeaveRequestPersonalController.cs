@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
@@ -91,57 +91,59 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
         
         public JsonResult SendForApproval(int id)
         {
-            var leaveRequest = db.LeaveRequest.FirstOrDefault(x=>x.LeaveRequestId == id);
-            if (leaveRequest == null)
+            LeaveRequest leaveRequest;
+            bool isCeoLeave;
+            using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
             {
-                return Json(new { Message = "Leave request not found.", Status = "Not-Ok" }, JsonRequestBehavior.AllowGet);
-            }
-            if (leaveRequest.IsVoid)
-            {
-                return Json(new { Message = "A voided leave request cannot be submitted.", Status = "Not-Ok" }, JsonRequestBehavior.AllowGet);
-            }
-            bool isAlreadyWaitingForApproval = db.RequestesStatus.Any(x => x.RequestId == id &&
-                x.ReferenceType == "Leave" && x.Status == RequestStatus.WAITING_FOR_APPROVAL);
+                leaveRequest = db.LeaveRequest.FirstOrDefault(x=>x.LeaveRequestId == id);
+                if (leaveRequest == null)
+                {
+                    return Json(new { Message = "Leave request not found.", Status = "Not-Ok" }, JsonRequestBehavior.AllowGet);
+                }
+                if (leaveRequest.IsVoid)
+                {
+                    return Json(new { Message = "A voided leave request cannot be submitted.", Status = "Not-Ok" }, JsonRequestBehavior.AllowGet);
+                }
+                bool isAlreadyWaitingForApproval = db.RequestesStatus.Any(x => x.RequestId == id &&
+                    x.ReferenceType == "Leave" && x.Status == RequestStatus.WAITING_FOR_APPROVAL);
 
            
-            if ((leaveRequest.IsSendForApproval || leaveRequest.IsDepartmentSendForApproval)
-                && isAlreadyWaitingForApproval)
-            {
-                return Json(new { Message = "The Leave Request is already sent for approval.", Status = "Not-Ok" }, JsonRequestBehavior.AllowGet);
-            }
-            if (db.LeaveRequest.Any(x => !x.IsVoid
-                                     && x.EmployeeId == leaveRequest.EmployeeId
-                                     && x.LeaveRequestId != leaveRequest.LeaveRequestId
-                                     && ((x.From <= leaveRequest.From && x.To >= leaveRequest.From) 
-                                     ||(x.From <= leaveRequest.To && x.To >= leaveRequest.To))))
-            {
-              
+                if ((leaveRequest.IsSendForApproval || leaveRequest.IsDepartmentSendForApproval)
+                    && isAlreadyWaitingForApproval)
+                {
+                    return Json(new { Message = "The Leave Request is already sent for approval.", Status = "Not-Ok" }, JsonRequestBehavior.AllowGet);
+                }
+                if (LeaveRequestEditService.HasOverlappingRequest(db, leaveRequest))
+                {
                     return Json(new
                     {
-                        Message = "You can't send this request; it overlaps with another leave request you already submitted.",
+                        Message = "This leave request overlaps with another existing leave request.",
                         Status = "Not-Ok"
                     }, JsonRequestBehavior.AllowGet);
+                }
+
+                isCeoLeave = db.Placements.Any(p => p.EmployeeId == leaveRequest.EmployeeId && p.isCurrent && p.CheckCEO);
+                var requestStatus = new RequestesStatus
+                {
+                    RequestId = id,
+                    ApproverDepartment = UserInformationHelper.GetEmployeeDepartmentId(User.Identity.Name),
+                    ApproverId = UserInformationHelper.GetEmployeeId(User.Identity.Name),
+                    ReferenceType = "Leave",
+                    Status = RequestStatus.WAITING_FOR_APPROVAL,
+                    Date = DateTime.Now,
+                    DateReqStatAm = XAPI.EthiopicDateTime.GetEthiopicDate(DateTime.Now.Day, DateTime.Now.Month, DateTime.Now.Year)
+                };
+                leaveRequest.IsSendForApproval = true;
+                leaveRequest.IsDepartmentSendForApproval = !isCeoLeave;
+                leaveRequest.SendForApprovalBy = User.Identity.Name;
+                leaveRequest.Status = RequestStatus.WAITING_FOR_APPROVAL.ToString();
+                leaveRequest.SendForApprovalTime = DateTime.Now;
+                db.RequestesStatus.Add(requestStatus);
+                db.Entry(leaveRequest).State = EntityState.Modified;
+                db.SaveChanges();
+
+                transaction.Commit();
             }
-           
-            var isCeoLeave = db.Placements.Any(p => p.EmployeeId == leaveRequest.EmployeeId && p.isCurrent && p.CheckCEO);
-            var requestStatus = new RequestesStatus
-            {
-                RequestId = id,
-                ApproverDepartment = UserInformationHelper.GetEmployeeDepartmentId(User.Identity.Name),
-                ApproverId = UserInformationHelper.GetEmployeeId(User.Identity.Name),
-                ReferenceType = "Leave",
-                Status = RequestStatus.WAITING_FOR_APPROVAL,
-                Date = DateTime.Now,
-                DateReqStatAm = XAPI.EthiopicDateTime.GetEthiopicDate(DateTime.Now.Day, DateTime.Now.Month, DateTime.Now.Year)
-            };
-            leaveRequest.IsSendForApproval = true;
-            leaveRequest.IsDepartmentSendForApproval = !isCeoLeave;
-            leaveRequest.SendForApprovalBy = User.Identity.Name;
-            leaveRequest.Status = RequestStatus.WAITING_FOR_APPROVAL.ToString();
-            leaveRequest.SendForApprovalTime = DateTime.Now;
-            db.RequestesStatus.Add(requestStatus);
-            db.Entry(leaveRequest).State = EntityState.Modified;
-            db.SaveChanges();
 
             if (isCeoLeave)
             {
@@ -280,12 +282,14 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
 
         public ActionResult LeaveRequestPersonal_Read([DataSourceRequest] DataSourceRequest request)
         {
+            var requesterUserName = User.Identity.Name;
             var employeeId = UserInformationHelper.GetEmployeeId(User.Identity.Name);
             List<int> employeeIds = EmployeeHelper.GetSubordinates_FilteredByHead(employeeId);
             // join LeaveRequest with the latest RequestStatus for each Leave
             var query = from lr in db.LeaveRequest
                         where ((employeeIds.Contains(lr.EmployeeId)&&lr.IsForOther)||lr.EmployeeId== employeeId
-                            || (lr.IsVoid && lr.Type != LeaveType.ANNUAL && lr.RequesterId == employeeId))
+                            || (lr.IsVoid && lr.Type != LeaveType.ANNUAL &&
+                                (lr.RequesterId == employeeId || (!lr.RequesterId.HasValue && lr.CreatedBy == requesterUserName))))
                         join rsGroup in
                             (
                                 from r in db.RequestesStatus
@@ -484,38 +488,16 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
 
             }
             leaveRequest.GlFiscalYearId = fiscalYear.GlFiscalYearId;
-            var existingLeave = db.LeaveRequest.FirstOrDefault(x => x.EmployeeId == leaveRequest.EmployeeId 
-                                                             && x.GlFiscalYearId == fiscalYear.GlFiscalYearId 
-                                                             && !x.IsVoid);
-
-            if (leaveRequest.From.Date == leaveRequest.To.Date)
+            if (leaveRequest.From.Date > leaveRequest.To.Date)
             {
-                
-                if (existingLeave != null && leaveRequest.To.Date == leaveRequest.From.Date)
-                {
-                    if ((leaveRequest.FromTime?.TimeOfDay >= existingLeave.FromTime?.TimeOfDay && leaveRequest.FromTime?.TimeOfDay < existingLeave.ToTime?.TimeOfDay) ||
-                         (leaveRequest.ToTime?.TimeOfDay > existingLeave.FromTime?.TimeOfDay && leaveRequest.ToTime?.TimeOfDay <= existingLeave.ToTime?.TimeOfDay) ||
-                         (leaveRequest.FromTime?.TimeOfDay <= existingLeave.FromTime?.TimeOfDay && leaveRequest.ToTime?.TimeOfDay >= existingLeave.ToTime?.TimeOfDay))
-                    {
-                        ModelState.AddModelError("", "Selected time range overlaps with an existing leave request. Please select another time range.");
-                        return Json(new[] { leaveRequest }.ToDataSourceResult(request, ModelState));
-                    }
-                }
+                ModelState.AddModelError("", "From Date field should be less or equal to To date field!!");
+                return Json(new[] { leaveRequest }.ToDataSourceResult(request, ModelState));
             }
-            else
+
+            if (LeaveRequestEditService.HasOverlappingRequest(db, leaveRequest))
             {
-                if (db.LeaveRequest
-               .Any(x => !x.IsVoid && x.EmployeeId == leaveRequest.EmployeeId
-               && ((x.From <= leaveRequest.From && x.To >= leaveRequest.From)
-               || (x.From <= leaveRequest.To && x.To >= leaveRequest.To))))
-                {
-                    ModelState.AddModelError("", "Your request overlaps with another request");
-                    return Json(new[] { leaveRequest }.ToDataSourceResult(request, ModelState));
-
-                }
-
-               
-           
+                ModelState.AddModelError("", "Your request overlaps with another existing leave request.");
+                return Json(new[] { leaveRequest }.ToDataSourceResult(request, ModelState));
             }
 
             if (leaveRequest.Type == LeaveType.Leave_With_Out_Pay 
@@ -940,8 +922,18 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                     RequesterId = UserInformationHelper.GetEmployeeId(User.Identity.Name)
                 };
 
-                db.LeaveRequest.Add(newRequest);
-                db.SaveChanges();
+                using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
+                {
+                    if (LeaveRequestEditService.HasOverlappingRequest(db, newRequest))
+                    {
+                        ModelState.AddModelError("", "Your request overlaps with another existing leave request.");
+                        return Json(new[] { leaveRequest }.ToDataSourceResult(request, ModelState));
+                    }
+
+                    db.LeaveRequest.Add(newRequest);
+                    db.SaveChanges();
+                    transaction.Commit();
+                }
                 leaveRequest.LeaveRequestId = newRequest.LeaveRequestId;
 
                 UserHelper.OperationLog(Request.UserHostAddress, "LeaveRequestPersonal", "Success", User.Identity.Name, $"{User.Identity.Name} requested leave of type {newRequest.Type}, Leave Request Id {newRequest.LeaveRequestId}", Modules.HRM);
@@ -1089,17 +1081,11 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 ModelState.AddModelError("", "You requested more than your balance");
                 return Json(new[] { leaveRequest }.ToDataSourceResult(request, ModelState));
             }
-            if (db.LeaveRequest.Any(x =>!x.IsVoid 
-                                     &&x.EmployeeId == leaveRequest.EmployeeId 
-                                     && x.LeaveRequestId != leavrequest.LeaveRequestId 
-                                     &&( (x.From <= leaveRequest.From && x.To >= leaveRequest.From) ||
-                                        (x.From <= leaveRequest.To && x.To >= leaveRequest.To)
-                                    )))
+            if (LeaveRequestEditService.HasOverlappingRequest(db, leaveRequest))
             {
                 ModelState.AddModelError("", "Your request overlaps with another existing leave request.");
                 return Json(new[] { leaveRequest }.ToDataSourceResult(request, ModelState));
             }
-
 
             var employee = db.Person_Employee.FirstOrDefault(x => x.EmployeeId == leaveRequest.EmployeeId && x.IsActive);
             if (employee != null)
@@ -1221,19 +1207,6 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 return Json(new[] { leaveRequest }.ToDataSourceResult(request, ModelState));
             }
 
-            var existingLeave = db.LeaveRequest.FirstOrDefault(x => !x.IsVoid
-                                                                && x.EmployeeId == leaveRequest.EmployeeId 
-                                                                && x.LeaveRequestId != leaveRequest.LeaveRequestId 
-                                                                && x.GlFiscalYearId == fiscalYear.GlFiscalYearId);
-            if (existingLeave != null)
-            {
-                if ((leaveRequest.From >= existingLeave.From && leaveRequest.From <= existingLeave.To) 
-                    || (leaveRequest.To >= existingLeave.From && leaveRequest.To <= existingLeave.To))
-                {
-                    ModelState.AddModelError("", "Selected date range overlaps with other leave taken date. Please select another date range");
-                    return Json(new[] { leaveRequest }.ToDataSourceResult(request, ModelState));
-                }
-            }
             var entitleCurrentYear = db.LeavesEntitle
                                 .FirstOrDefault(x => x.EmployeeId == leaveRequest.EmployeeId 
                                                   && x.GlFiscalYearId == fiscalYear.GlFiscalYearId);
@@ -1368,37 +1341,47 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             {
                 
                 leaveRequest.LeaveActionTypes = leaveRequest.Type != LeaveType.ANNUAL ? LeaveActionTypes.Without_Plan : leaveRequest.LeaveActionTypes;
-                leavrequest.EmployeeId = leaveRequest.EmployeeId;
-                leavrequest.BusinessUnitId = leaveRequest.BusinessUnitId;
-                leavrequest.BranchId = leaveRequest.BranchId;
-                leavrequest.LookupId = leaveRequest.LookupId;
-                leavrequest.From = leaveRequest.From;
-                leavrequest.To = leaveRequest.To;
-                leavrequest.FromTime = leaveRequest.FromTime;
-                leavrequest.ToTime = leaveRequest.ToTime;
-                leavrequest.LeaveDays = leaveRequest.LeaveDays;
-                leavrequest.ExactDeserveLeaveDays = leaveRequest.ExactDeserveLeaveDays;
-                leavrequest.Type = leaveRequest.Type;
-                leavrequest.Reason = leaveRequest.Reason;
-                leavrequest.GlFiscalYearId = leaveRequest.GlFiscalYearId;
-                leavrequest.Remark = leaveRequest.Remark;
-                leavrequest.DateCreated = leaveRequest.DateCreated;
-                leavrequest.CreatedBy = leaveRequest.CreatedBy;
-                leavrequest.RequestDate = DateTime.Now;
-                leavrequest.LastModified = DateTime.Now;
-                leavrequest.ModifiedBy = User.Identity.Name;
-                leavrequest.LeaveBalance = totalBalance;
-                leavrequest.Day = leaveRequest.Day;
-                leavrequest.MorningOrAfternoon = leaveRequest.MorningOrAfternoon;
-                leavrequest.Hours = leaveRequest.Hours;
-                leavrequest.FromAmharic = leaveRequest.FromAmharic;
-                leavrequest.ToAmharic = leaveRequest.ToAmharic;
-                leavrequest.IsForOther = leaveRequest.IsForOther;
-                leavrequest.LeaveActionTypes = leaveRequest.LeaveActionTypes;
-                leavrequest.EmployeeCode = employee?.EmployeeCode;
-                leavrequest.RequesterId = UserInformationHelper.GetEmployeeId(User.Identity.Name);
-                db.Entry(leavrequest).State = EntityState.Modified;
-                db.SaveChanges();
+                using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
+                {
+                    if (LeaveRequestEditService.HasOverlappingRequest(db, leaveRequest))
+                    {
+                        ModelState.AddModelError("", "Your request overlaps with another existing leave request.");
+                        return Json(new[] { leaveRequest }.ToDataSourceResult(request, ModelState));
+                    }
+
+                    leavrequest.EmployeeId = leaveRequest.EmployeeId;
+                    leavrequest.BusinessUnitId = leaveRequest.BusinessUnitId;
+                    leavrequest.BranchId = leaveRequest.BranchId;
+                    leavrequest.LookupId = leaveRequest.LookupId;
+                    leavrequest.From = leaveRequest.From;
+                    leavrequest.To = leaveRequest.To;
+                    leavrequest.FromTime = leaveRequest.FromTime;
+                    leavrequest.ToTime = leaveRequest.ToTime;
+                    leavrequest.LeaveDays = leaveRequest.LeaveDays;
+                    leavrequest.ExactDeserveLeaveDays = leaveRequest.ExactDeserveLeaveDays;
+                    leavrequest.Type = leaveRequest.Type;
+                    leavrequest.Reason = leaveRequest.Reason;
+                    leavrequest.GlFiscalYearId = leaveRequest.GlFiscalYearId;
+                    leavrequest.Remark = leaveRequest.Remark;
+                    leavrequest.DateCreated = leaveRequest.DateCreated;
+                    leavrequest.CreatedBy = leaveRequest.CreatedBy;
+                    leavrequest.RequestDate = DateTime.Now;
+                    leavrequest.LastModified = DateTime.Now;
+                    leavrequest.ModifiedBy = User.Identity.Name;
+                    leavrequest.LeaveBalance = totalBalance;
+                    leavrequest.Day = leaveRequest.Day;
+                    leavrequest.MorningOrAfternoon = leaveRequest.MorningOrAfternoon;
+                    leavrequest.Hours = leaveRequest.Hours;
+                    leavrequest.FromAmharic = leaveRequest.FromAmharic;
+                    leavrequest.ToAmharic = leaveRequest.ToAmharic;
+                    leavrequest.IsForOther = leaveRequest.IsForOther;
+                    leavrequest.LeaveActionTypes = leaveRequest.LeaveActionTypes;
+                    leavrequest.EmployeeCode = employee?.EmployeeCode;
+                    leavrequest.RequesterId = UserInformationHelper.GetEmployeeId(User.Identity.Name);
+                    db.Entry(leavrequest).State = EntityState.Modified;
+                    db.SaveChanges();
+                    transaction.Commit();
+                }
                 #region operation log
                 UserHelper.OperationLog(Request.UserHostAddress, "LeaveRequestPersonal ", "Success", User.Identity.Name, User.Identity.Name + " update leave request of id" + leaveRequest.LeaveRequestId, Modules.HRM);
                 #endregion

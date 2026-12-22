@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 using System.Data.Entity;
@@ -42,6 +42,27 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
         [AuthorizeRoles(HrmConstants.HRTrainingUser, HrmConstants.HRAdmin)]
         public ActionResult Trainee_Read([DataSourceRequest]DataSourceRequest request, int id)
         {
+
+            // Populate older planned courses that were saved before automatic trainee assignment.
+            if (!db.Trainee.Any(x => x.CourseTrackingId == id))
+            {
+                using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
+                {
+                    var tracking = db.CourseTrackings.AsNoTracking().FirstOrDefault(x => x.CourseTrackingId == id);
+                    if (tracking != null && tracking.TrainingPlanId.HasValue &&
+                        !db.Trainee.Any(x => x.CourseTrackingId == id))
+                    {
+                        if (!CourseTrackingController.AddApprovedPlanTrainees(db, tracking, out var error))
+                        {
+                            ModelState.AddModelError("", error);
+                            return Json(Enumerable.Empty<Trainee>().ToDataSourceResult(request, ModelState));
+                        }
+
+                        db.SaveChanges();
+                    }
+                    transaction.Commit();
+                }
+            }
 
             IQueryable<Trainee> trainees = db.Trainee.Where(x => x.CourseTrackingId == id);
             DataSourceResult result = trainees.ToDataSourceResult(request, trainee => new

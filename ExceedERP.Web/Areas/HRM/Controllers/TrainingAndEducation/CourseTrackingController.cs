@@ -159,6 +159,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                 GlFiscalYearId = courseTracking.GlFiscalYearId,
                 NoOfTrainee = courseTracking.NoOfTrainee,
                 TrainingPlanId = courseTracking.TrainingPlanId,
+                TrainingRequestType = courseTracking.TrainingRequestType,
                 LookupId = courseTracking.LookupId,
                 From = courseTracking.From,
                 To = courseTracking.To,
@@ -181,56 +182,193 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
             return Json(result);
         }
 
+        private sealed class ApprovedPlanDetails
+        {
+            public int GlFiscalYearId { get; set; }
+            public int LookupId { get; set; }
+            public int? MainCompanyId { get; set; }
+            public int NoOfTrainee { get; set; }
+            public decimal Cost { get; set; }
+            public DateTime? From { get; set; }
+            public DateTime? To { get; set; }
+        }
+
+        private ApprovedPlanDetails FindApprovedPlan(int id)
+        {
+            var summary = db.NeedAssessmentSummary.AsNoTracking()
+                .FirstOrDefault(x => x.NeedAssessmentSummaryId == id && x.IsApproved && !x.IsRejected);
+            if (summary == null)
+                return null;
+
+            var assessmentIds = db.NeedAssessmentSummaryDetails
+                .Where(x => x.AssesmentSummaryId == id)
+                .Select(x => x.AssesmentId);
+            var dates = db.NeedAssessments.AsNoTracking()
+                .Where(x => assessmentIds.Contains(x.AssesmentId)
+                    && x.From.HasValue && x.To.HasValue && x.From <= x.To);
+
+            return new ApprovedPlanDetails
+            {
+                GlFiscalYearId = summary.GlFiscalYearId,
+                LookupId = summary.LookupId,
+                MainCompanyId = summary.MainCompanyId,
+                NoOfTrainee = summary.NoOfStaff,
+                Cost = Convert.ToDecimal(summary.TotalCost),
+                From = dates.Min(x => x.From),
+                To = dates.Max(x => x.To)
+            };
+        }
+
+        [HttpGet]
+        public JsonResult GetApprovedPlanDefaults(int id)
+        {
+            var plan = FindApprovedPlan(id);
+            if (plan == null)
+                return Json(new { Success = false, Message = "Select an approved training plan summary." }, JsonRequestBehavior.AllowGet);
+
+            return Json(new
+            {
+                Success = true,
+                plan.GlFiscalYearId,
+                plan.LookupId,
+                plan.MainCompanyId,
+                plan.NoOfTrainee,
+                plan.Cost,
+                From = plan.From?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                To = plan.To?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                FromAmharic = plan.From.HasValue ? HrHelper.GetECDate(plan.From.Value) : null,
+                ToAmharic = plan.To.HasValue ? HrHelper.GetECDate(plan.To.Value) : null
+            }, JsonRequestBehavior.AllowGet);
+        }
+
+        private bool ApplyPlanAndValidateDates(CourseTracking courseTracking)
+        {
+            if (courseTracking.TrainingPlanId.GetValueOrDefault() > 0)
+            {
+                var plan = FindApprovedPlan(courseTracking.TrainingPlanId.Value);
+                if (plan == null)
+                {
+                    ModelState.AddModelError("TrainingPlanId", "Select an approved training plan summary.");
+                    return false;
+                }
+
+                courseTracking.GlFiscalYearId = plan.GlFiscalYearId;
+                courseTracking.LookupId = plan.LookupId;
+                if (plan.MainCompanyId.HasValue)
+                    courseTracking.MainCompanyId = plan.MainCompanyId.Value;
+                courseTracking.NoOfTrainee = plan.NoOfTrainee;
+                courseTracking.Cost = plan.Cost;
+                courseTracking.TrainingRequestType = TrainingRequestType.With_Plan;
+
+                if (plan.From.HasValue && plan.To.HasValue)
+                {
+                    courseTracking.From = plan.From.Value;
+                    courseTracking.To = plan.To.Value;
+                    courseTracking.FromAmharic = HrHelper.GetECDate(courseTracking.From);
+                    courseTracking.ToAmharic = HrHelper.GetECDate(courseTracking.To);
+                    return true;
+                }
+            }
+            else
+            {
+                courseTracking.TrainingPlanId = null;
+                courseTracking.TrainingRequestType = TrainingRequestType.Without_Plan;
+            }
+
+            // Older approved summaries without a scheduled date and unplanned courses
+            // still require dates to be entered in the configured calendar.
+            if (HrHelper.GetDatePreference())
+            {
+                if (string.IsNullOrWhiteSpace(courseTracking.FromAmharic) ||
+                    string.IsNullOrWhiteSpace(courseTracking.ToAmharic))
+                {
+                    ModelState.AddModelError("", "Both From and To Date fields are mandatory.");
+                    return false;
+                }
+                try
+                {
+                    courseTracking.From = HrHelper.ParseEthiopicDate(courseTracking.FromAmharic);
+                    courseTracking.To = HrHelper.ParseEthiopicDate(courseTracking.ToAmharic);
+                }
+                catch (Exception)
+                {
+                    ModelState.AddModelError("", "Select valid From and To dates.");
+                    return false;
+                }
+            }
+            else
+            {
+                if (courseTracking.From == default(DateTime) || courseTracking.To == default(DateTime))
+                {
+                    ModelState.AddModelError("", "Both From and To Date fields are mandatory.");
+                    return false;
+                }
+                courseTracking.FromAmharic = HrHelper.GetECDate(courseTracking.From);
+                courseTracking.ToAmharic = HrHelper.GetECDate(courseTracking.To);
+            }
+
+            if (courseTracking.From.Date > courseTracking.To.Date)
+            {
+                ModelState.AddModelError("", "Please check the date range.");
+                return false;
+            }
+
+            return true;
+        }
+
+        internal static bool AddApprovedPlanTrainees(ExceedDbContext context, CourseTracking tracking, out string error)
+        {
+            error = null;
+            if (!tracking.TrainingPlanId.HasValue)
+                return true;
+
+            var planId = tracking.TrainingPlanId.Value;
+            var summary = context.NeedAssessmentSummary.AsNoTracking()
+                .FirstOrDefault(x => x.NeedAssessmentSummaryId == planId && x.IsApproved && !x.IsRejected);
+            if (summary == null)
+                return true;
+
+            var assessmentIds = context.NeedAssessmentSummaryDetails
+                .Where(x => x.AssesmentSummaryId == planId)
+                .Select(x => x.AssesmentId);
+
+            var assignedEmployees =
+                (from need in context.TrainingNeedRequests
+                 join employee in context.Person_Employee on need.EmployeeId equals employee.EmployeeId
+                 where assessmentIds.Contains(need.AssesmentId)
+                 select employee.EmployeeId).Distinct().ToList();
+
+            var registeredEmployees = context.Trainee
+                .Where(x => x.CourseTrackingId == tracking.CourseTrackingId)
+                .Select(x => x.EmployeeId).ToList();
+            var missingEmployees = assignedEmployees.Except(registeredEmployees).ToList();
+
+            if (missingEmployees.Count == 0)
+                return true;
+
+            if (registeredEmployees.Count + missingEmployees.Count > summary.NoOfStaff)
+            {
+                error = "The assigned employees exceed the approved number of trainees. Correct the training plan or the trainee list before importing.";
+                return false;
+            }
+
+            context.Trainee.AddRange(missingEmployees.Select(employeeId => new Trainee
+            {
+                CourseTrackingId = tracking.CourseTrackingId,
+                EmployeeId = employeeId,
+                IsCompleteTraining = false
+            }));
+            return true;
+        }
+
         [AuthorizeRoles(HrmConstants.HRTrainingUser)]
         [AcceptVerbs(HttpVerbs.Post)]
         public ActionResult CourseTrackings_Create([DataSourceRequest]DataSourceRequest request, CourseTracking courseTracking)
         {
             ModelState.Clear();
 
-            var noOfTrainee = db.TrainingPlans.Where(x => x.Course == courseTracking.LookupId &&
-                          x.GlFiscalYearId == courseTracking.GlFiscalYearId);
-            int no = 0;
-            if (noOfTrainee.Any())
-            {
-                no = noOfTrainee.Sum(x => x.NoofTrainee);
-            }
-            if (no == 0)
-            {
-                no = courseTracking.NoOfTrainee;
-            }
-            bool useEthiopian = HrHelper.GetDatePreference();
-            if (useEthiopian)
-            {
-                // User inputs Ethiopian dates → must validate
-                if (string.IsNullOrWhiteSpace(courseTracking.FromAmharic) ||
-                    string.IsNullOrWhiteSpace(courseTracking.ToAmharic))
-                {
-                    ModelState.AddModelError("", "Both From and To Date fields are mandatory.");
-                    return Json(new[] { courseTracking }.ToDataSourceResult(request, ModelState));
-                }
-                // Convert Ethiopic → Gregorian
-                courseTracking.From = HrHelper.ParseEthiopicDate(courseTracking.FromAmharic);
-                courseTracking.To = HrHelper.ParseEthiopicDate(courseTracking.ToAmharic);
-            }
-            else
-            {
-                // User inputs Gregorian dates → must validate
-                if (courseTracking.From == default(DateTime) || courseTracking.To == default(DateTime))
-                {
-                    ModelState.AddModelError("", "Both From and To Date fields are mandatory.");
-                    return Json(new[] { courseTracking }.ToDataSourceResult(request, ModelState));
-                }
-                // Convert Gregorian → Ethiopic for storage
-                courseTracking.FromAmharic = HrHelper.GetECDate(courseTracking.From);
-                courseTracking.ToAmharic = HrHelper.GetECDate(courseTracking.To);
-
-            }
-            if (courseTracking.From.Date > courseTracking.To.Date)
-            {
-                ModelState.AddModelError("", "Please check the date range.");
+            if (!ApplyPlanAndValidateDates(courseTracking))
                 return Json(new[] { courseTracking }.ToDataSourceResult(request, ModelState));
-
-            }
 
             if (courseTracking.TrainingType == Core.Domain.Common.TrainingType.EDUCATION)
             {
@@ -246,7 +384,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                 {
                     GlFiscalYearId = courseTracking.GlFiscalYearId,
                     TrainingPlanId = courseTracking.TrainingPlanId,
-                    NoOfTrainee = no,
+                    TrainingRequestType = courseTracking.TrainingRequestType,
+                    NoOfTrainee = courseTracking.NoOfTrainee,
                     LookupId = courseTracking.LookupId,
                     From = courseTracking.From,
                     To = courseTracking.To,
@@ -266,14 +405,20 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                     IsOnJob = courseTracking.IsOnJob,
                 };
 
-                //var trainee = db.Trainee.Where(x => x.CourseTrackingId == entity.CourseTrackingId).ToList();
-                //foreach (var trainee1 in trainee)
-                //{
-                //    decimal cost=trainee1.
-                //}
+                using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
+                {
+                    db.CourseTrackings.Add(entity);
+                    db.SaveChanges();
 
-                db.CourseTrackings.Add(entity);
-                db.SaveChanges();
+                    if (!AddApprovedPlanTrainees(db, entity, out var error))
+                    {
+                        ModelState.AddModelError("", error);
+                        return Json(new[] { courseTracking }.ToDataSourceResult(request, ModelState));
+                    }
+
+                    db.SaveChanges();
+                    transaction.Commit();
+                }
                 courseTracking.CourseTrackingId = entity.CourseTrackingId;
 
                 #region operation log
@@ -293,40 +438,9 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
         {
             ModelState.Clear();
 
-            bool useEthiopian = HrHelper.GetDatePreference();
-            if (useEthiopian)
-            {
-                // User inputs Ethiopian dates → must validate
-                if (string.IsNullOrWhiteSpace(courseTracking.FromAmharic) ||
-                    string.IsNullOrWhiteSpace(courseTracking.ToAmharic))
-                {
-                    ModelState.AddModelError("", "Both From and To Date fields are mandatory.");
-                    return Json(new[] { courseTracking }.ToDataSourceResult(request, ModelState));
-                }
-                // Convert Ethiopic → Gregorian
-                courseTracking.From = HrHelper.ParseEthiopicDate(courseTracking.FromAmharic);
-                courseTracking.To = HrHelper.ParseEthiopicDate(courseTracking.ToAmharic);
-            }
-            else
-            {
-                // User inputs Gregorian dates → must validate
-                if (courseTracking.From == default(DateTime) || courseTracking.To == default(DateTime))
-                {
-                    ModelState.AddModelError("", "Both From and To Date fields are mandatory.");
-                    return Json(new[] { courseTracking }.ToDataSourceResult(request, ModelState));
-                }
-                // Convert Gregorian → Ethiopic for storage
-                courseTracking.FromAmharic = HrHelper.GetECDate(courseTracking.From);
-                courseTracking.ToAmharic = HrHelper.GetECDate(courseTracking.To);
-
-            }
-            if (courseTracking.From.Date > courseTracking.To.Date)
-            {
-                ModelState.AddModelError("", "Please check the date range.");
+            if (!ApplyPlanAndValidateDates(courseTracking))
                 return Json(new[] { courseTracking }.ToDataSourceResult(request, ModelState));
 
-            }
-          
             if (ModelState.IsValid)
             {
                 if (courseTracking.TrainingType == Core.Domain.Common.TrainingType.EDUCATION)
@@ -343,6 +457,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                     GlFiscalYearId = courseTracking.GlFiscalYearId,
                     NoOfTrainee = courseTracking.NoOfTrainee,
                     TrainingPlanId = courseTracking.TrainingPlanId,
+                    TrainingRequestType = courseTracking.TrainingRequestType,
                     LookupId = courseTracking.LookupId,
                     From = courseTracking.From,
                     To = courseTracking.To,
@@ -363,9 +478,34 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
 
                 };
 
-                db.CourseTrackings.Attach(entity);
-                db.Entry(entity).State = EntityState.Modified;
-                db.SaveChanges();
+                using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
+                {
+                    var stored = db.CourseTrackings.AsNoTracking()
+                        .FirstOrDefault(x => x.CourseTrackingId == entity.CourseTrackingId);
+                    if (stored == null)
+                    {
+                        ModelState.AddModelError("", "Course tracking record not found.");
+                        return Json(new[] { courseTracking }.ToDataSourceResult(request, ModelState));
+                    }
+
+                    if (stored.TrainingPlanId != entity.TrainingPlanId &&
+                        db.Trainee.Any(x => x.CourseTrackingId == entity.CourseTrackingId))
+                    {
+                        ModelState.AddModelError("TrainingPlanId", "This course already has trainees. Remove the trainee records before changing its training plan.");
+                        return Json(new[] { courseTracking }.ToDataSourceResult(request, ModelState));
+                    }
+
+                    if (!AddApprovedPlanTrainees(db, entity, out var error))
+                    {
+                        ModelState.AddModelError("", error);
+                        return Json(new[] { courseTracking }.ToDataSourceResult(request, ModelState));
+                    }
+
+                    db.CourseTrackings.Attach(entity);
+                    db.Entry(entity).State = EntityState.Modified;
+                    db.SaveChanges();
+                    transaction.Commit();
+                }
 
                 #region operation log
 

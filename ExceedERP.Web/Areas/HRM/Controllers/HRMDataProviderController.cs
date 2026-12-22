@@ -2588,19 +2588,25 @@ namespace ExceedERP.Web.Areas.HRM.Controllers
         }
         public JsonResult GetTrainingPlan()
         {
-           var assessmentSummaries = db.NeedAssessmentSummary
-                                                    .Where(x => x.IsThirdSendForApproval 
-                                                    && x.IsApproved || x.IsRejected).AsQueryable();
+            var plans = db.NeedAssessmentSummary.AsNoTracking()
+                .Where(x => x.IsApproved && !x.IsRejected)
+                .OrderByDescending(x => x.GlFiscalYear.DateFrom)
+                .ThenBy(x => x.Lookup.Description)
+                .ThenBy(x => x.NeedAssessmentSummaryId)
+                .Select(x => new
+                {
+                    TrainingPlanId = x.NeedAssessmentSummaryId,
+                    FiscalYear = x.GlFiscalYear.Name,
+                    Course = x.Lookup.Description
+                }).ToList();
 
-            //var structures = db.TrainingPlans.AsQueryable();
-            return Json(assessmentSummaries.DistinctByField(x => x.LookupId).Select(p => new
+            return Json(plans.Select(x => new
             {
-                TrainingPlanId = p.NeedAssessmentSummaryId,
-                Name = p.GlFiscalYear.Name + " " + p.Lookup.Description
-
+                x.TrainingPlanId,
+                Name = x.FiscalYear + " " + x.Course + " (#" + x.TrainingPlanId + ")"
             }), JsonRequestBehavior.AllowGet);
-
         }
+
         public JsonResult GetSelectedDepartments()
         {
             List<MainCompanyStructure> allDepartment = new List<MainCompanyStructure>();
