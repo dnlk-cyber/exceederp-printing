@@ -90,7 +90,12 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
             }
 
             var trainees = db.Trainee.Where(x => x.CourseTrackingId == id).ToList();
-            var missing = trainees.Where(x => !x.EducationLevel.HasValue || x.EducationLevel.Value == 0).ToList();
+            var savedLevels = trainees.Where(x => x.EducationLevel.HasValue)
+                .Select(x => x.EducationLevel.Value).Distinct().ToList();
+            var validLevels = new HashSet<int>(db.Lookups
+                .Where(x => x.LookupType == LookUpTypes.EDUCATION_LEVEL && savedLevels.Contains(x.LookupId))
+                .Select(x => x.LookupId).ToList());
+            var missing = trainees.Where(x => !x.EducationLevel.HasValue || !validLevels.Contains(x.EducationLevel.Value)).ToList();
             var levels = GetTraineeEducationLevels(db, missing.Select(x => x.EmployeeId));
             foreach (var trainee in missing)
             {

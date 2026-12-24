@@ -16,6 +16,7 @@
              columns.Bound(c => c.JobTitle);
              columns.Bound(c => c.Location);
              columns.Bound(c => c.Remark);
+             columns.Command(command => command.Custom("PrintScreening").Text("Print Results").Click("printApplicantScreening")).Width(155);
 
          })
           .ToolBar(toolbar =>
@@ -143,7 +144,8 @@
                        columns.Bound(c => c.Age).Width(120);
                        columns.Bound(c => c.Address).Width(150);
                        columns.Bound(c => c.TotalResult).Width(150);
-                       columns.Bound(c => c.PassOrFail).Width(150);
+                       columns.Bound(c => c.PassOrFail).Title("Exam Result").Width(150);
+                       columns.Bound(c => c.Status).Title("Vacancy Screening").Filterable(false).Sortable(false).Width(150);
 
                        columns.Command(command =>
                        {
@@ -516,9 +518,9 @@
         if (!confirm("Generate a profile for this applicant?")) return;
 
         var grid = this;
-        $.post('@Url.Action("GenerateProfile", "ApplicantScreeningResult")', {
+        $.post('@Url.Action("GenerateProfile", "ApplicantScreeningResult")', $.extend({
             applicantScreeningId: applicant.ApplicantScreeningId
-        }).done(function (result) {
+        }, sendForgery())).done(function (result) {
             alert(result.Message);
             if (result.Status === "SUCCESS") {
                 grid.dataSource.read();
@@ -537,7 +539,9 @@
         } else {
             button.text("Create Profile");
         }
-        row.css("background-color", passed ? "lightGreen" : applicant.PassOrFail === "Fail" ? "gray" : "");
+        var screeningFailed = String(applicant.Status || "").toLowerCase() === "fail";
+        if (screeningFailed && !applicant.IsProfileGenerated) button.attr("title", applicant.Remark || "Vacancy screening requirements were not met.");
+        row.css("background-color", passed && !screeningFailed ? "lightGreen" : screeningFailed || applicant.PassOrFail === "Fail" ? "gray" : "");
     }
 
     function DetailDataBound() {
@@ -561,5 +565,16 @@
         applicant.set("TotalResult", result.ApplicantTotal);
         applicant.set("PassOrFail", result.PassOrFail);
         updateApplicantScreeningRow(grid.tbody.children("[data-uid='" + applicant.uid + "']"), applicant);
+    }
+</script>
+
+<script>
+    function printApplicantScreening(e) {
+        e.preventDefault();
+        var screening = this.dataItem($(e.currentTarget).closest("tr"));
+        if (screening) {
+            window.open('@Url.Action("Print", "ApplicantScreeningResult")' + "?id=" +
+                encodeURIComponent(screening.ApplicantScreenResultId), "_blank", "noopener");
+        }
     }
 </script>

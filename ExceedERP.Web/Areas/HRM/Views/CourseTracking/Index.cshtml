@@ -5,6 +5,7 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 <legend >@Resources.NavigatorTraining_CourseTracking</legend>
+@Html.AntiForgeryToken()
 @(Html.Kendo().Grid<CourseTracking>()
           .Name("CourseTrackingGrid")
       .Columns(columns =>
@@ -26,12 +27,13 @@
               if (HttpContext.Current.User.IsInRole("HR_Training_User"))
               {
                   command.Edit().UpdateText(Resources.ActionButton_Update).CancelText(Resources.ActionButton_CancelUpdate).Text(Resources.ActionButton_Edit);
+                  command.Custom("NotifyCourseEmployees").Text("Notify Employees").Click("notifyCourseEmployees");
               }
               if (HttpContext.Current.User.IsInRole("HR_Admin"))
               {
                   command.Destroy().Text(Resources.ActionButton_Cancel);
               }
-          }).Width(200);
+          }).Width(320);
       })
       .ToolBar(toolbar =>
       {
@@ -523,5 +525,20 @@
         } else {
             grid.dataSource.filter({});
         }
+    }
+</script>
+<script>
+    function notifyCourseEmployees(e) {
+        e.preventDefault();
+        var button = $(e.currentTarget);
+        var course = this.dataItem(button.closest("tr"));
+        if (!course || button.data("sending") || !window.confirm("Notify the employees assigned to this course?")) return;
+
+        button.data("sending", true);
+        $.post('@Url.Action("SendCourseTrackingNotifications", "CourseTracking", new { area = "HRM" })',
+            $.extend({ courseTrackingId: course.CourseTrackingId }, sendForgery()))
+            .done(function (result) { window.alert(result.Message); })
+            .fail(function () { window.alert("Could not send course notifications."); })
+            .always(function () { button.data("sending", false); });
     }
 </script>

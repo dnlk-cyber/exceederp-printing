@@ -93,7 +93,6 @@
             @<text>
                 @educationLevel()
             </text>);
-
         }).ToClientTemplate())
 </script>
 @helper experienceJobTitleDetail()
@@ -103,7 +102,7 @@
            .Columns(columns =>
            {
                columns.ForeignKey(c => c.LookupId, (IEnumerable)ViewData["jobTitle"], "LookupId", "Description").EditorTemplateName("JobTitles").Filterable(ftb => ftb.Multi(true).Search(true)).Width(130);
-               columns.Bound(c => c.ExamType).Width(150);
+               columns.Bound(c => c.ExamType).EditorTemplateName("ExamType").Title("Relation to Exp.").Width(150);
                columns.Bound(c => c.Remark).Width(150);
                columns.Command(command =>
                {

@@ -154,7 +154,21 @@ namespace ExceedERP.Web.Areas.HRM.Controllers
                 return Json(formattedData, JsonRequestBehavior.AllowGet);
             }
         }
+        public JsonResult GetExamTypeExpreince()
+        {
 
+            var statuses = Enum.GetValues(typeof(ExamType))
+                           .Cast<ExamType>()
+                           .Where(x => x == ExamType.RELATED_EXPERIENCE || x == ExamType.NON_RELATED_EXPERIENCE || x == ExamType.RELEVANT_EXPERIENCE || x == ExamType.TOTAL_EXPERIENCE)
+                           .Select(v => v)
+                           .ToList();
+
+            return Json(statuses.Select(p => new
+            {
+                Value = Convert.ToInt32(p),
+                Display = p.ToString()
+            }), JsonRequestBehavior.AllowGet);
+        }
         public JsonResult GetClearanceType()
         {
             var oldJobTitle = db.Lookups.Where(x => x.LookupType == LookUpTypes.CLEARANCE_TYPE ).ToList();

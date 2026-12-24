@@ -67,11 +67,46 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                 .Where(x => x.ApplicantScreeningId == applicantScreeningId)
                 .Sum(x => (decimal?)x.SettingValue) ?? 0;
 
-            var passed = passSetting?.MeetsPassScore(total, examMaximum);
+            return FormatPassResult(passSetting?.MeetsPassScore(total, examMaximum));
+        }
+
+        private static string FormatPassResult(bool? passed)
+        {
             if (!passed.HasValue)
                 return "Check Pass Setting";
 
             return passed.Value ? "Pass" : "Fail";
+        }
+
+        [HttpGet]
+        public ActionResult Print(int id)
+        {
+            var screening = db.ApplicantScreenResults.AsNoTracking().SingleOrDefault(x => x.ApplicantScreenResultId == id);
+            if (screening == null) return HttpNotFound();
+
+            var applicants = db.ApplicantScreenings.AsNoTracking().Where(x => x.ApplicantScreenResultId == id);
+            var applicantIds = applicants.Select(x => x.ApplicantScreeningId);
+            var scores = db.ApplicantExamResult.Where(x => applicantIds.Contains(x.ApplicantScreeningId))
+                .GroupBy(x => x.ApplicantScreeningId)
+                .Select(group => new
+                {
+                    Id = group.Key,
+                    Total = group.Sum(x => x.CurrentResult),
+                    Maximum = group.Sum(x => x.SettingValue)
+                }).ToDictionary(x => x.Id);
+            var passSetting = db.RecruitmentApplicantPassSettings.FirstOrDefault(x => x.VacancyId == screening.VacancyId);
+            var rows = applicants.OrderBy(x => x.ApplicantName).ThenBy(x => x.ApplicantScreeningId).ToList();
+            foreach (var row in rows)
+            {
+                scores.TryGetValue(row.ApplicantScreeningId, out var score);
+                row.TotalResult = score?.Total ?? 0;
+                row.PassOrFail = FormatPassResult(passSetting?.MeetsPassScore(row.TotalResult, score?.Maximum ?? 0));
+            }
+
+            ViewData["VacancyCode"] = db.VaccancyPlans.Where(x => x.VacancyId == screening.VacancyId)
+                .Select(x => x.VaccancyCode).FirstOrDefault();
+            ViewData["JobTitle"] = GetJobTitle(screening.VacancyId);
+            return View(rows);
         }
 
         public int GetVacancyId(int applicantScreenResultId)
@@ -103,6 +138,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                     screening.ApplicantDetailId,
                     screening.Sex,
                     screening.Address,
+                    screening.Status,
+                    screening.Remark,
                     screening.IsProfileGenerated,
                     screening.GeneratedEmployeeId,
                     GeneratedEmployeeCode = GetGeneratedEmployeeCode(screening),
@@ -583,6 +620,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public JsonResult GenerateProfile(int applicantScreeningId)
         {
             using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
@@ -609,11 +647,21 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                 }
 
                 var vacancyId = GetVacancyId(applicantScreening.ApplicantScreenResultId);
-                if (applicantScreening.Status == "Fail" ||
-                    PassOrFail(db, applicantScreeningId, vacancyId, GetTotalResult(applicantScreeningId)) != "Pass")
+                if (string.Equals(applicantScreening.Status, "Fail", StringComparison.OrdinalIgnoreCase))
                 {
-                    return Json(new { Status = "FAIL", Message = "Only applicants who pass screening and the configured score threshold can generate a profile." });
+                    var reason = applicantScreening.Remark;
+                    return Json(new
+                    {
+                        Status = "FAIL",
+                        Message = string.IsNullOrWhiteSpace(reason)
+                            ? "The applicant did not meet the vacancy screening requirements."
+                            : "The applicant did not meet the vacancy screening requirements. " + reason
+                    });
                 }
+
+                var examResult = PassOrFail(db, applicantScreeningId, vacancyId, GetTotalResult(applicantScreeningId));
+                if (examResult != "Pass")
+                    return Json(new { Status = "FAIL", Message = "Profile creation requires a passing exam result. Current result: " + examResult });
 
                 var names = applicantScreening.ApplicantName?
                     .Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -626,6 +674,14 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                 var birthDate = currentDate.AddYears(-applicantScreening.Age);
 
                 var employeeCode = ExceedERP.Web.Areas.HRM.Controllers.Profile.EmployeeProfileController.GenerateEmployeeCode(db, currentDate);
+                for (var attempt = 0; attempt < 100 && !string.IsNullOrWhiteSpace(employeeCode)
+                    && db.Person_Employee.Any(x => x.EmployeeCode == employeeCode); attempt++)
+                {
+                    var nextCode = ExceedERP.Web.Areas.HRM.Controllers.Profile.EmployeeProfileController.GenerateEmployeeCode(db, currentDate);
+                    if (string.Equals(nextCode, employeeCode, StringComparison.OrdinalIgnoreCase)) break;
+                    employeeCode = nextCode;
+                }
+
                 if (!string.IsNullOrWhiteSpace(employeeCode) && db.Person_Employee.Any(x => x.EmployeeCode == employeeCode))
                 {
                     return Json(new { Status = "FAIL", Message = "The generated employee code is already assigned. Check the employee code settings." });

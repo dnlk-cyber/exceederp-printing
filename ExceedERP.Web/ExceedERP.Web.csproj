@@ -8121,6 +8121,7 @@
     <Content Include="Areas\Common\Views\Lookups\EditorTemplates\StandardEducationLevel.cshtml" />
     <Content Include="Areas\FleetManagement\Views\MegaMachineRegistration\EditorTemplates\MegaMachineEditor.cshtml" />
     <Content Include="Areas\FleetManagement\Views\MegaMachineRegistration\Index.cshtml" />
+    <Content Include="Areas\HRM\Views\ExperienceJobTitles\EditorTemplates\ExamType.cshtml" />
     <None Include="Properties\PublishProfiles\Brana.pubxml" />
     <None Include="Properties\PublishProfiles\FolderProfile.pubxml" />
     <None Include="Properties\PublishProfiles\FolderProfile1.pubxml" />
@@ -8478,6 +8479,7 @@
     <Content Include="Areas\HRM\Views\ApplicantRegistration\EditorTemplates\Vacancy.cshtml" />
     <Content Include="Areas\HRM\Views\ApplicantRegistration\Index.cshtml" />
     <Content Include="Areas\HRM\Views\ApplicantScreeningResult\Index.cshtml" />
+    <Content Include="Areas\HRM\Views\ApplicantScreeningResult\Print.cshtml" />
     <Content Include="Areas\HRM\Views\ApplicantTraining\Index.cshtml" />
     <Content Include="Areas\HRM\Views\ApplicationForm\EditorTemplates\ApplicationFrom.cshtml" />
     <Content Include="Areas\HRM\Views\ApplicationForm\EditorTemplates\Department.cshtml" />

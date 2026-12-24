@@ -2130,33 +2130,13 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Profile
                         }
                         if (code.Type == EmployeeIDAbbreviationType.Sequential_Number)
                         {
-                            var company = db.Companies.FirstOrDefault();
-                            if (company != null)
-                            {
-                                var setting = db.EmployeeCodeSequenceSettings.Where(x => x.Name == company.Abbreviation).ToList();
-                                if (setting.Any())
-                                {
-                                    var last = (setting.OrderByDescending(x => x.IndexCount).FirstOrDefault().IndexCount + 1).ToString();
-                                    var length = setting.OrderByDescending(x => x.IndexCount).FirstOrDefault().ItemCodeTrim;
-                                    //for (int i = 1; i <= length; i++)
-                                    //{
-                                    //    last = "0" + last;
-                                    //}
-                                    string newId=last.PadLeft(length, '0');
-                                    emp.Add(newId);
-
-                                    sequenceNo = setting.OrderByDescending(x => x.IndexCount).FirstOrDefault().IndexCount + 1;
-                                    digitLength = length;
-                                }
-                                else
-                                {
-                                    emp.Add("1");
-                                }
-                            }
-                            else
-                            {
-                                emp.Add("1");
-                            }
+                            name = db.Companies.Select(x => x.Abbreviation).FirstOrDefault() ?? "";
+                            var sequence = db.EmployeeCodeSequenceSettings
+                                .Where(x => x.Name.Trim() == name.Trim())
+                                .OrderByDescending(x => x.IndexCount).FirstOrDefault();
+                            sequenceNo = (sequence?.IndexCount ?? 0) + 1;
+                            digitLength = sequence?.ItemCodeTrim ?? 0;
+                            emp.Add(sequenceNo.ToString().PadLeft(digitLength, '0'));
                         }
                         if (code.Type == EmployeeIDAbbreviationType.Year)
                         {
@@ -2180,7 +2160,11 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Profile
                     }
 
                 }
-                var employeecode = db.EmployeeCodeSequenceSettings.Where(x => x.Name.Trim() == name.Trim()).FirstOrDefault();
+                if (sequenceNo == 0) return empCode;
+
+                var employeecode = db.EmployeeCodeSequenceSettings
+                    .Where(x => x.Name.Trim() == name.Trim())
+                    .OrderByDescending(x => x.IndexCount).FirstOrDefault();
                 if (employeecode !=null)
                 {
 

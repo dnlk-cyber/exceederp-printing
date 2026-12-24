@@ -583,6 +583,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
             return Json(new[] { courseTracking }.ToDataSourceResult(request, ModelState));
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public JsonResult SendCourseTrackingNotifications(int courseTrackingId)
         {
             var courseTracking = db.CourseTrackings
@@ -594,16 +596,16 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                 {
                     Success = false,
                     Message = "The selected course schedule was not found."
-                }, JsonRequestBehavior.AllowGet);
+                });
             }
 
-            if (courseTracking.To < DateTime.Now)
+            if (courseTracking.To.Date < DateTime.Today)
             {
                 return Json(new
                 {
                     Success = false,
                     Message = "This course has already expired. Please update the schedule before sending notifications."
-                }, JsonRequestBehavior.AllowGet);
+                });
             }
 
             var trainees = db.Trainee
@@ -618,9 +620,11 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                 {
                     Success = false,
                     Message = "No employees are assigned to this course. Please add trainees first."
-                }, JsonRequestBehavior.AllowGet);
+                });
             }
 
+            var courseName = db.Lookups.Where(x => x.LookupId == courseTracking.LookupId)
+                .Select(x => x.Description).FirstOrDefault() ?? "Training course";
             int successCount = 0;
 
             foreach (var empId in trainees)
@@ -628,25 +632,27 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                 var userId = UserInformationHelper.GetEmployeeUserId(empId);
                 var fullName = UserInformationHelper.GetEmployeeFullNameById(empId);
 
-                if (userId == null) continue;
+                if (string.IsNullOrWhiteSpace(userId)) continue;
 
-                NotifModels notif = new NotifModels
+                var notification = new ExceedERP.Core.Domain.Common.Notification
                 {
-                    UserId = userId,
+                    SentTo = userId,
                     Title = "📘 Course Assignment Notification",
-                    Message = $"Dear {fullName}, you have been assigned a course. Please review and complete it on time.",
-                    URL = "/HRM/CourseTracking"
+                    Details = $"Dear {fullName}, you have been assigned to {courseName} from {courseTracking.From:d} to {courseTracking.To:d}.",
+                    Date = DateTime.Now
                 };
 
-                Notify.NotifyUser(notif);
+                db.Notifications.Add(notification);
                 successCount++;
             }
 
+            db.SaveChanges();
+
             return Json(new
             {
-                Success = true,
-                Message = $"{successCount} employee(s) have been successfully notified."
-            }, JsonRequestBehavior.AllowGet);
+                Success = successCount > 0,
+                Message = $"{successCount} of {trainees.Count} assigned employee(s) notified. Employees without a linked user account were skipped."
+            });
         }
 
         protected override void Dispose(bool disposing)
