@@ -418,215 +418,6 @@
         });
     }
 
-    @*function PopulateByChasis() {
-
-        var UnitNumObject = $("#PlateNumber").data("kendoDropDownList");
-        var UnitNumID = UnitNumObject.value();
-        $("#SelectedChasis").val(UnitNumObject.text());
-
-        $.ajax({
-            url: '@Url.Action("FixedAssetById", "MegaMachineRegistration")',
-            data: { Id: UnitNumID },
-            type: 'POST',
-            cache: false,
-            success: function (r) {
-
-                if (r != null || r != "") {
-
-
-
-                    if (r.IsRegistered == true) {
-                        alert(r.Tag + " Asset No Already Registered");
-                    }
-                    $("#AssetCode").val(r.Tag);
-                    $("#UnitNum").val(r.Tag);
-
-                    $("#HistoricalCost").val(r.BookValue);
-                    $("#Manufacturer").val(r.Manufacturer);
-                    $("#SerialNo").val(r.SerialNo);
-                    $("#SerialNo").data("kendoDropDownList").value(r.SerialNo);
-                    $("#ChasisNo").data("kendoDropDownList").value(r.ChasisNo);
-                    //$("#PlateNumber").val(r.Tag);
-                    $("#EngineNumber").val(r.EngineNo);
-                    $("#Location").val(r.Location);
-                    $("#Model").val(r.ModelNo);
-                    $("#EngineModel").val(r.MotorNo);
-                    $("#Tyre").val(r.Tyre);
-                    $("#SupplierCompany").val(r.Supplier);
-                    $("#Condition").val(r.Condition);
-                    $("#ManufacturerYear").val(r.ManufacturDate);
-                    $("#Manufacturer").val(r.Manufacturer);
-                    $("#Battery").val(r.Battery);
-                    $("#Capacity").val(r.LoadCapacity);
-                    $("#TypeOfFuel").val(r.FuelType);
-                    $("#ChasisNumber").val(r.ChassisNo);
-                    $("#EquipmentName").val(r.Name);
-                    $("#PurchasingCost").val(r.OriginalValue);
-                    $("#AnnualDepreciationCost").val(r.PurchasePrice);
-                    $("#BookValue").val(r.BookValue);
-                    $("#PurchasedDate").val(kendo.toString(kendo.parseDate(r.PurchaseDate), 'dd/MM/yyyy'));
-                }
-                else {
-                    $("#Manufacturer").val("");
-                    $("#SerialNo").val("");
-                    $("#PlateNumber").val("");
-                    $("#EngineNumber").val("");
-                    $("#Location").val("");
-                    $("#Model").val("");
-                    $("#TyreSize").val("");
-                    $("#SupplierCompany").val("");
-                    $("#Condition").val("");
-                    $("#EquipmentName").val("");
-
-                    $("#Battery").val("");
-                    $("#Capacity").val("");
-                    $("#TypeOfFuel").val("");
-                    $("#ChasisNumber").val("");
-                    $("#PurchasingCost").val("");
-                }
-            }
-
-        });
-    }*@
-    function PopulateByPlate() {
-
-        var UnitNumObject = $("#PlateNumber").data("kendoDropDownList");
-        var UnitNumID = UnitNumObject.value();
-
-
-        $.ajax({
-            url: '@Url.Action("FixedAssetById", "MegaMachineRegistration")',
-            data: { Id: UnitNumID },
-            type: 'POST',
-            cache: false,
-            success: function (r) {
-
-                if (r != null || r != "") {
-
-
-                    if (r.IsRegistered == true) {
-                        alert(r.Tag + " Asset No Already Registered");
-                    }
-                    $("#AssetCode").val(r.Tag);
-                    $("#SelectedPlate").val(r.PlateNo);
-                    $("#SelectedChasis").val(r.ChasisNo);
-                    $("#SelectedSerial").val(r.SerialNo);
-                    $("#UnitNum").val(r.Tag);
-                    $("#HistoricalCost").val(r.BookValue);
-                    $("#Manufacturer").val(r.Manufacturer);
-                    $("#SerialNo").val(r.Tag);
-                    $("#PlateNumber").val(r.Tag);
-                    $("#EngineNumber").val(r.EngineNo);
-                    $("#Location").val(r.Location);
-                    $("#Model").val(r.ModelNo);
-                    $("#EngineModel").val(r.MotorNo);
-                    $("#Tyre").val(r.Tyre);
-                    $("#SupplierCompany").val(r.Supplier);
-                    $("#Condition").val(r.Condition);
-                    $("#ManufacturerYear").val(r.ManufacturDate);
-
-                    $("#Battery").val(r.Battery);
-                    $("#Capacity").val(r.LoadCapacity);
-                    $("#TypeOfFuel").val(r.FuelType);
-                    $("#ChasisNumber").val(r.ChassisNo);
-                    $("#EquipmentName").val(r.Name);
-                    $("#PurchasingCost").val(r.OriginalValue);
-                    $("#AnnualDepreciationCost").val(r.PurchasePrice);
-                    $("#BookValue").val(r.BookValue);
-                    $("#PurchasedDate").val(kendo.toString(kendo.parseDate(r.PurchaseDate), 'dd/MM/yyyy'));
-                }
-                else {
-                    $("#Manufacturer").val("");
-                    $("#SerialNo").val("");
-                    $("#PlateNumber").val("");
-                    $("#EngineNumber").val("");
-                    $("#Location").val("");
-                    $("#Model").val("");
-                    $("#TyreSize").val("");
-                    $("#SupplierCompany").val("");
-                    $("#Condition").val("");
-                    $("#EquipmentName").val("");
-
-                    $("#Battery").val("");
-                    $("#Capacity").val("");
-                    $("#TypeOfFuel").val("");
-                    $("#ChasisNumber").val("");
-                    $("#PurchasingCost").val("");
-                }
-            }
-
-        });
-    }
-    function PopulateBySerial() {
-
-        var UnitNumObject = $("#SerialNo").data("kendoDropDownList");
-        var UnitNumID = UnitNumObject.value();
-        $("#SelectedSerial").val(UnitNumObject.text());
-
-        $.ajax({
-            url: '@Url.Action("FixedAssetById", "MegaMachineRegistration")',
-            data: { Id: UnitNumID },
-            type: 'POST',
-            cache: false,
-            success: function (result) {
-                r = result;
-                if (r != null || r != "") {
-
-
-                    if (r.IsRegistered == true) {
-                        alert(r.Tag+" Asset No Already Registered" );
-                    }
-                    $("#AssetCode").val(r.Tag);
-                    $("#SelectedPlate").val(r.PlateNo);
-                    $("#SelectedSerial").val(r.SerialNo);
-                    $("#SelectedChasis").val(r.ChasisNo);
-                    $("#UnitNum").val(r.Tag);
-                    $("#HistoricalCost").val(r.BookValue);
-                    $("#Manufacturer").val(r.Manufacturer);
-                    $("#SerialNo").val(r.Tag);
-                    $("#PlateNumber").val(r.Tag);
-                    $("#EngineNumber").val(r.EngineNo);
-                    $("#Location").val(r.Location);
-                    $("#Model").val(r.ModelNo);
-                    $("#EngineModel").val(r.MotorNo);
-                    $("#Tyre").val(r.Tyre);
-                    $("#SupplierCompany").val(r.Supplier);
-                    $("#Condition").val(r.ModelNo);
-                    $("#ManufacturerYear").val(r.ManufacturDate);
-                    $("#Manufacturer").val(r.Manufacturer);
-                    $("#Battery").val(r.Battery);
-                    $("#Capacity").val(r.LoadCapacity);
-                    $("#TypeOfFuel").val(r.FuelType);
-                    $("#ChasisNumber").val(r.ChassisNo);
-                    $("#EquipmentName").val(r.Name);
-                    $("#PurchasingCost").val(r.OriginalValue);
-                    $("#AnnualDepreciationCost").val(r.PurchasePrice);
-                    $("#BookValue").val(r.BookValue);
-                    $("#PurchasedDate").val(kendo.toString(kendo.parseDate(r.PurchaseDate), 'dd/MM/yyyy'));
-                }
-                else {
-                    $("#Manufacturer").val("");
-                    $("#SerialNo").val("");
-                    $("#PlateNumber").val("");
-                    $("#EngineNumber").val("");
-                    $("#Location").val("");
-                    $("#Model").val("");
-                    $("#TyreSize").val("");
-                    $("#SupplierCompany").val("");
-                    $("#Condition").val("");
-                    $("#EquipmentName").val("");
-
-                    $("#Battery").val("");
-                    $("#Capacity").val("");
-                    $("#TypeOfFuel").val("");
-                    $("#ChasisNumber").val("");
-                    $("#PurchasingCost").val("");
-                }
-            }
-
-        });
-    }
-
     function PopulateFixedAsset() {
 
         var UnitNumObject = $("#AssetId").data("kendoDropDownList");
@@ -639,34 +430,24 @@
             type: 'POST',
             cache: false,
             success: function (result) {
-                r = result;
-                if (r != null || r != "") {
+                var r = result;
+                if (r != null && r !== "") {
 
                     //if (r.IsRegistered == true) {
                     //    alert(r.Tag + " Asset No Already Registered");
                     //}
                     $("#AssetCode").val(r.Tag);
-
-                    $("#SelectedPlate").val(r.PlateNo);
-                    $("#SelectedSerial").val(r.SerialNo);
-                    $("#SelectedChasis").val(r.ChasisNo);
                     $("#HistoricalCost").val(r.BookValue);
                     $("#Manufacturer").val(r.Manufacturer);
                     $("#SerialNo").val(r.SerialNo);
-                    $("#PlateNumber").val(r.PlateNo);
                     $("#EngineNumber").val(r.EngineNo);
                     $("#Location").val(r.Location);
                     $("#Model").val(r.ModelNo);
                     $("#EngineModel").val(r.MotorNo);
-                    $("#Tyre").val(r.Tyre);
                     $("#SupplierCompany").val(r.Supplier);
                     $("#Condition").val(r.ModelNo);
                     $("#ManufacturerYear").val(r.ManufacturDate);
                     $("#Manufacturer").val(r.Manufacturer);
-                    $("#Battery").val(r.Battery);
-                    $("#Capacity").val(r.LoadCapacity);
-                    $("#TypeOfFuel").val(r.FuelType);
-                    $("#ChasisNumber").val(r.ChassisNo);
                     $("#EquipmentName").val(r.Name);
                     $("#PurchasingCost").val(r.OriginalValue);
                     $("#AnnualDepreciationCost").val(r.PurchasePrice);
@@ -676,19 +457,12 @@
                 else {
                     $("#Manufacturer").val("");
                     $("#SerialNo").val("");
-                    $("#PlateNumber").val("");
                     $("#EngineNumber").val("");
                     $("#Location").val("");
                     $("#Model").val("");
-                    $("#TyreSize").val("");
                     $("#SupplierCompany").val("");
                     $("#Condition").val("");
                     $("#EquipmentName").val("");
-
-                    $("#Battery").val("");
-                    $("#Capacity").val("");
-                    $("#TypeOfFuel").val("");
-                    $("#ChasisNumber").val("");
                     $("#PurchasingCost").val("");
                 }
             }

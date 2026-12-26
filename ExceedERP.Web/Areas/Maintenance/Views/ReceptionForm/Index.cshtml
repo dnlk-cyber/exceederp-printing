@@ -9,35 +9,35 @@
 }
 
 @(Html.Kendo().Grid<ExceedERP.Core.Domain.Maintenance.VehicleReceptionForm>()
-              .Name("grid")
-              .Columns(columns =>
-              {
-                  columns.Bound(x => x.Source);
-                  //columns.Bound(x => x.IsSendForApproval).Hidden().Width(90);
-                  columns.ForeignKey(e => e.CustomerId, (IEnumerable)ViewData["Customer"], "OrganizationCustomerID", "TradeName").Filterable(ft => ft.Search(true)).Width(150);
-                  columns.ForeignKey(e => e.TechnicianAssignedId, (IEnumerable)ViewData["Employee"], "Code", "Name").Title("Inspector").Width(150);
-                  columns.ForeignKey(c => c.VehicleCategoryId, (IEnumerable)ViewData["category"], "Id", "Name").Title("Category").Width(120);
-                  columns.Bound(c => c.DateCreated).Title("Date").Format("{0:yyyy-MM-dd}").Width(80);
-                  columns.Bound(c => c.PlateNo).Title("Serial/PL Number").Width(150);
-                  columns.Bound(c => c.VehicleType).Title("Equipment Type").Width(120);
-                  columns.Bound(c => c.VehicleModel).Title("Model").Width(80);
-                  columns.Bound(c => c.Mileage).Width(100);
-                  columns.Bound(c => c.Fuel).Width(100);
-                  columns.Bound(c => c.DateCreated).Width(100);
-                  columns.Bound(c => c.ReferenceNumber).Width(150);
-                  columns.Bound(c => c.Remark).Width(150);
-                  columns.Bound(c => c.IsOnlineApproved).Width(150);
-                  columns.Bound(c => c.IsVoid).Title("Voided").Width(90);
-                  columns.Command(command => { command.Edit(); command.Destroy(); command.Custom("Void").Click("voidReception"); }).Width(260);
+      .Name("grid")
+      .Columns(columns =>
+      {
+          columns.Bound(x => x.Source);
+          //columns.Bound(x => x.IsSendForApproval).Hidden().Width(90);
+          columns.ForeignKey(e => e.CustomerId, (IEnumerable)ViewData["Customer"], "OrganizationCustomerID", "TradeName").Filterable(ft => ft.Search(true)).Width(150);
+          columns.ForeignKey(e => e.TechnicianAssignedId, (IEnumerable)ViewData["Employee"], "Code", "Name").Title("Inspector").Width(150);
+          columns.ForeignKey(c => c.VehicleCategoryId, (IEnumerable)ViewData["category"], "Id", "Name").Title("Category").Width(120);
+          columns.Bound(c => c.DateCreated).Title("Date").Format("{0:yyyy-MM-dd}").Width(80);
+          columns.Bound(c => c.PlateNo).Title("Serial/PL Number").Width(150);
+          columns.Bound(c => c.VehicleType).Title("Equipment Type").Width(120);
+          columns.Bound(c => c.VehicleModel).Title("Model").Width(80);
+          columns.Bound(c => c.Mileage).Width(100);
+          columns.Bound(c => c.Fuel).Width(100);
+          columns.Bound(c => c.DateCreated).Width(100);
+          columns.Bound(c => c.ReferenceNumber).Width(150);
+          columns.Bound(c => c.Remark).Width(150);
+          columns.Bound(c => c.IsOnlineApproved).Width(150);
+          columns.Bound(c => c.IsVoid).Title("Voided").Width(90);
+          columns.Command(command => { command.Edit(); command.Destroy(); command.Custom("Void").Click("voidReception"); }).Width(260);
 
-              })
-            .ToolBar(toolbar =>
-            {
-                toolbar.Create();
-    //toolbar.Excel();
-})
-            // .Events(ev=>ev.DataBound("dataBound"))
+      })
+      .ToolBar(toolbar =>
+        {
+            toolbar.Create();
+            //toolbar.Excel();
 
+        })
+        // .Events(ev=>ev.DataBound("dataBound"))
             .Scrollable(s => s.Height(600))
             .Sortable()
             .Filterable()
@@ -60,9 +60,9 @@
             .Model(model =>
             {
                 model.Id(p => p.VehicleReceptionFormId);
-    // model.Field(p => p.VehicleModel).Editable(false);
-    //model.Field(p => p.ReferenceNumber).Editable(false);
-})
+                // model.Field(p => p.VehicleModel).Editable(false);
+                //model.Field(p => p.ReferenceNumber).Editable(false);
+            })
             .Read(read => read.Action("VehicleReceptionForm_Read", "ReceptionForm").Data("sendForgery"))
             .Create(create => create.Action("VehicleReceptionForm_Create", "ReceptionForm").Data("sendForgery"))
             .Update(update => update.Action("VehicleReceptionForm_Update", "ReceptionForm").Data("sendForgery"))

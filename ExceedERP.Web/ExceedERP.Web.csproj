@@ -2044,6 +2044,7 @@
     <Compile Include="Areas\Maintenance\Controllers\PeriodicEquipmentInspectionController.cs" />
     <Compile Include="Areas\Maintenance\Controllers\PmSchedulerController.cs" />
     <Compile Include="Areas\Maintenance\Controllers\PrintJobController.cs" />
+    <Compile Include="Areas\Maintenance\Controllers\ReceptionFormController.cs" />
     <Compile Include="Areas\Maintenance\Controllers\Report\MaintenanceReportController.cs" />
     <Compile Include="Areas\Maintenance\Controllers\Report\VehicleReceptionFormDocumentController.cs" />
     <Compile Include="Areas\Maintenance\Controllers\SatisfactionNoteController.cs" />
@@ -8122,6 +8123,12 @@
     <Content Include="Areas\FleetManagement\Views\MegaMachineRegistration\EditorTemplates\MegaMachineEditor.cshtml" />
     <Content Include="Areas\FleetManagement\Views\MegaMachineRegistration\Index.cshtml" />
     <Content Include="Areas\HRM\Views\ExperienceJobTitles\EditorTemplates\ExamType.cshtml" />
+    <Content Include="Areas\Maintenance\Views\ReceptionForm\EditorTemplates\FleetForMaintenance.cshtml" />
+    <Content Include="Areas\Maintenance\Views\ReceptionForm\EditorTemplates\VehiclePartDamageTypeMapping.cshtml" />
+    <Content Include="Areas\Maintenance\Views\ReceptionForm\EditorTemplates\VehicleReceptionForm.cshtml" />
+    <Content Include="Areas\Maintenance\Views\ReceptionForm\EditorTemplates\VehicleReceptionForm1.cshtml" />
+    <Content Include="Areas\Maintenance\Views\ReceptionForm\Index.cshtml" />
+    <Content Include="Areas\Maintenance\Views\ReceptionForm\Print.cshtml" />
     <None Include="Properties\PublishProfiles\Brana.pubxml" />
     <None Include="Properties\PublishProfiles\FolderProfile.pubxml" />
     <None Include="Properties\PublishProfiles\FolderProfile1.pubxml" />
