@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
 using System.Web.Mvc;
@@ -126,7 +126,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Leave
 
             // 1. Validate Input Days
             decimal currentYearDays = (decimal)leavePaid.Amount;
-            decimal historyDays = (decimal)leavePaid.AccumulatedLeaveDays;
+            decimal historyDays = leavePaid.AccumulatedLeaveDays.GetValueOrDefault();
 
             if (currentYearDays < 0 || historyDays < 0 || (currentYearDays + historyDays) <= 0)
             {
@@ -325,7 +325,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Leave
             }
 
             decimal currentYearDays = (decimal)leavePaid.Amount;
-            decimal historyDays = (decimal)leavePaid.AccumulatedLeaveDays;
+            decimal historyDays = leavePaid.AccumulatedLeaveDays.GetValueOrDefault();
 
             if (currentYearDays < 0 || historyDays < 0 || (currentYearDays + historyDays) <= 0)
             {
@@ -513,6 +513,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Leave
                         db.SaveChanges();
                         transaction.Commit();
 
+                        leavePaid.AccumulatedLeaveDays = historyDays;
                         leavePaid.TotalPayableDays = totalPayableDays;
                         leavePaid.BasicSalary = basicSalary;
                         leavePaid.DailyRate = dailyRate;
