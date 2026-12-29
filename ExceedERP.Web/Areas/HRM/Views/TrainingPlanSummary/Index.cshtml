@@ -1,4 +1,4 @@
-﻿@using System.Collections
+@using System.Collections
 @using ExceedERP.Core.Domain.HRM.TrainingEducation
 @using ExceedERP.Core.Localization
 @{
@@ -11,6 +11,7 @@
       .Name("NeedAssessmentSummarygrid")
       .Columns(columns =>
       {
+          columns.Bound(c => c.NeedAssessmentSummaryId).Title("Training Plan ID").Width(115);
 
           columns.ForeignKey(c => c.GlFiscalYearId, (IEnumerable)ViewData["PeriodList"], "GlFiscalYearId", "Name")
                               .EditorTemplateName("GLFPeriod")

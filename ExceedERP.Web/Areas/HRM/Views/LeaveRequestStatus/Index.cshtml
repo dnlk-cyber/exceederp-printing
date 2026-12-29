@@ -21,6 +21,7 @@
               .Name("LeaveRequestgrid")
               .Columns(columns =>
               {
+                  columns.Bound(c => c.Status).ClientTemplate("#= leaveRequestStatusBadge(data) #").Width(175);
                   columns.Bound(c => c.IsApproved).Visible(false);
                   columns.Bound(c => c.LeaveRequestId).Width(150);
                   columns.Bound(c => c.EmployeeCode).Width(150);
@@ -43,7 +44,6 @@
                       columns.Bound(c => c.From).Width(100);
                       columns.Bound(c => c.To).Width(100);
                   }
-                  columns.Bound(c => c.Status).ClientTemplate("#= leaveRequestStatusBadge(data) #").Width(175);
                   columns.Bound(c => c.IsOnlineApproved).ClientTemplate(
                        "<input type='checkbox' disabled = 'true' value='#=IsOnlineApproved#' " +
                        "# if (IsOnlineApproved) { #" +
@@ -61,7 +61,7 @@
                   columns.Bound(c => c.Reason).Width(150);
                   if (User.IsInRole(ExceedERP.Core.Domain.HrmConstants.HRAdmin))
                   {
-                      columns.Command(command => command.Custom("VoidLeave").Text("Void").Click("voidNonAnnualLeave")).Width(145);
+                      columns.Command(command => command.Custom("VoidLeave").Text("Void").Click("voidLeave")).Width(145);
                   }
 
               })
@@ -547,19 +547,19 @@
             if (!model) return;
             var row = $(this);
             styleLeaveRequestRow(row, model);
-            if (model.IsVoid || Number(model.Type) === @((int)ExceedERP.Core.Domain.Common.LeaveType.ANNUAL)) {
+            if (model.IsVoid) {
                 row.find(".k-grid-VoidLeave").remove();
             }
         });
     }
 
-    function voidNonAnnualLeave(e) {
+    function voidLeave(e) {
         e.preventDefault();
         var grid = this;
         var leave = grid.dataItem($(e.currentTarget).closest("tr"));
-        if (!leave || !window.confirm("Void this leave request, cancel its approvals, and return it to the requester?")) return;
+        if (!leave || !window.confirm("Void this leave request, cancel its approvals, and send an editable draft back to the requester?")) return;
 
-        $.post('@Url.Action("VoidNonAnnualLeave", "LeaveRequestStatus", new { area = "HRM" })',
+        $.post('@Url.Action("VoidLeave", "LeaveRequestStatus", new { area = "HRM" })',
             $.extend({ id: leave.LeaveRequestId }, sendForgery()))
             .done(function (result) {
                 if (result.success) grid.dataSource.read();

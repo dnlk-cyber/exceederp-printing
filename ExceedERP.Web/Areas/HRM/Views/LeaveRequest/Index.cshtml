@@ -1,4 +1,4 @@
-﻿@using System.Collections
+@using System.Collections
 @using ExceedERP.Core.Domain.HRM.SelfCare
 @using ExceedERP.Core.Localization
 
@@ -17,6 +17,7 @@
       .Name("LeaveRequestgrid")
       .Columns(columns =>
       {
+          columns.Bound(c => c.Status).ClientTemplate("#= leaveRequestStatusBadge(data) #").Width(175);
 
           columns.Bound(c => c.LeaveRequestId).Width(70).Title("#");
           columns.Bound(c => c.IsApproved).Visible(false);
@@ -41,7 +42,6 @@
           }
           columns.Bound(c => c.LeaveBalance).Title("Balance").Width(90);
           columns.Bound(c => c.LeaveDays).Title("Days").Width(80);
-          columns.Bound(c => c.Status).ClientTemplate("#= leaveRequestStatusBadge(data) #").Width(175);
           columns.Bound(c => c.Reason).Width(140);
           columns.Bound(c => c.LeaveActionTypes).Width(100).Visible(false);
           columns.Bound(c => c.IsOnlineApproved).ClientTemplate(

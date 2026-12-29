@@ -18,6 +18,17 @@
     .leave-status-rejected { background-color: #b91c1c; }
     .leave-status-voided { background-color: #6d28d9; }
 
+    .k-grid tbody tr.leave-request-row.row-approved { background-color: #e5e7eb; }
+    .k-grid tbody tr.leave-request-row.row-dept-approved { background-color: #d1fae5; }
+    .k-grid tbody tr.leave-request-row.row-waiting { background-color: #e0f2fe; }
+    .k-grid tbody tr.leave-request-row.row-pending { background-color: #fef3c7; }
+    .k-grid tbody tr.leave-request-row.row-rejected { background-color: #fee2e2; }
+
+    .k-grid tbody tr.leave-request-row > td {
+        background-color: inherit !important;
+        background-image: none !important;
+    }
+
     .k-grid tbody tr.row-editing { background-color: #f1f5f9 !important; }
     .k-grid tbody tr.row-voided { background-color: #ede9fe !important; }
     .k-grid tbody tr.row-editing:hover,
@@ -78,7 +89,7 @@
     function styleLeaveRequestRow(row, request) {
         var status = leaveRequestStatus(request);
         row.removeClass("row-approved row-dept-approved row-waiting row-pending row-rejected row-editing row-voided")
-            .addClass("row-" + status.key);
+            .addClass("leave-request-row row-" + status.key);
         if (isLeaveRequestLocked(request)) {
             row.find(".k-grid-edit, .k-grid-delete").remove();
         }

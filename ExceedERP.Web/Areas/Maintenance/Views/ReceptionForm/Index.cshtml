@@ -28,37 +28,45 @@
           columns.Bound(c => c.Remark).Width(150);
           columns.Bound(c => c.IsOnlineApproved).Width(150);
           columns.Bound(c => c.IsVoid).Title("Voided").Width(90);
-          columns.Command(command => { command.Edit(); command.Destroy(); command.Custom("Void").Click("voidReception"); }).Width(260);
+          columns.Command(command =>
+          {
+
+              command.Edit();
+              command.Destroy();
+              command.Custom("Void").Click("voidReception");
+
+
+          }).Width(260);
 
       })
       .ToolBar(toolbar =>
-        {
-            toolbar.Create();
-            //toolbar.Excel();
+      {
+          toolbar.Create();
+          //toolbar.Excel();
 
-        })
-        // .Events(ev=>ev.DataBound("dataBound"))
-            .Scrollable(s => s.Height(600))
-            .Sortable()
-            .Filterable()
-            .Editable(editable => editable.Mode(GridEditMode.PopUp)
-            .Window(w => w.Width(600).Title("Reception Form"))
-            .TemplateName("VehicleReceptionForm"))
-            .Events(ev => ev.DataBound("ReceptionDataBound"))
-            .Events(ev => ev.DetailExpand("detailExpand"))
-            .Pageable(pageable => pageable
-            .Refresh(true)
-            .PageSizes(true)
-            .ButtonCount(5))
-             .Pageable()
-            .DataSource(dataSource => dataSource
-            .Ajax()
-            .Events(ev => ev.Error("error_handler(\"grid\")")
-            .RequestStart("onRequestStart(\"grid\")")
-            .RequestEnd("onRequestEnd(\"grid\")"))
+      })
+    // .Events(ev=>ev.DataBound("dataBound"))
+    .Scrollable(s => s.Height(600))
+    .Sortable()
+    .Filterable()
+    .Editable(editable => editable.Mode(GridEditMode.PopUp)
+    .Window(w => w.Width(600).Title("Reception Form"))
+    .TemplateName("VehicleReceptionForm"))
+    .Events(ev => ev.DataBound("ReceptionDataBound"))
+    .Events(ev => ev.DetailExpand("detailExpand"))
+    .Pageable(pageable => pageable
+    .Refresh(true)
+    .PageSizes(true)
+    .ButtonCount(5))
+        .Pageable()
+    .DataSource(dataSource => dataSource
+    .Ajax()
+    .Events(ev => ev.Error("error_handler(\"grid\")")
+    .RequestStart("onRequestStart(\"grid\")")
+    .RequestEnd("onRequestEnd(\"grid\")"))
 
-            .Model(model =>
-            {
+    .Model(model =>
+    {
                 model.Id(p => p.VehicleReceptionFormId);
                 // model.Field(p => p.VehicleModel).Editable(false);
                 //model.Field(p => p.ReferenceNumber).Editable(false);

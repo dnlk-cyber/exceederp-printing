@@ -36,13 +36,13 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
         [HttpPost]
         [ValidateAntiForgeryToken]
         [AuthorizeRoles(HrmConstants.HRAdmin)]
-        public ActionResult VoidNonAnnualLeave(int id)
+        public ActionResult VoidLeave(int id)
         {
             var branches = UserInformationHelper.GetUserBranchsAsInt(User.Identity.Name);
             using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
             {
                 var leave = db.LeaveRequest.SingleOrDefault(x => x.LeaveRequestId == id && branches.Contains(x.BranchId));
-                if (leave == null || leave.Type == LeaveType.ANNUAL || leave.IsVoid ||
+                if (leave == null || leave.IsVoid ||
                     (!leave.IsOnlineApproved && !leave.IsDepartmentOnlineApproved && !(leave.IsSendForApproval &&
                         db.Placements.Any(p => p.EmployeeId == leave.EmployeeId && p.isCurrent && p.CheckCEO))))
                     return Json(new { success = false, message = "This leave request cannot be voided." });
@@ -64,11 +64,69 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 if (string.IsNullOrWhiteSpace(requester))
                     return Json(new { success = false, message = "The requester account could not be found." });
 
+                var requesterId = UserInformationHelper.GetEmployeeId(requester);
+                if (requesterId <= 0)
+                    return Json(new { success = false, message = "The requester has no linked employee profile." });
+
                 var now = DateTime.Now;
-                const string returnMessage = "HR voided this leave request and returned it to you. Submit a new request with the correct leave type if needed.";
+                const string returnMessage = "HR voided your leave request. Edit the returned draft in Self-care and send it for approval again.";
 
                 var taken = db.Leaves.Where(x => x.RequestId == id
                     && x.EmployeeId == leave.EmployeeId && x.LeaveType == leave.Type).ToList();
+                if (leave.Type == LeaveType.ANNUAL)
+                {
+                    var allocations = db.LeaveUsageTrackingForVoids
+                        .Where(x => x.LeaveRequestId == id && x.EmployeeId == leave.EmployeeId && x.IsActive)
+                        .ToList();
+                    if (allocations.Count == 0 && (leave.IsOnlineApproved || taken.Count > 0 ||
+                        db.RequestesStatus.Any(x => x.RequestId == id && x.ReferenceType == "Leave" && x.Status == RequestStatus.APPROVE)))
+                        return Json(new { success = false, message = "Use the existing Annual Leave Return workflow for this request. Its balance allocation could not be found." });
+
+                    foreach (var allocation in allocations.GroupBy(x => x.GlFisicalYearId))
+                    {
+                        var entitlement = db.LeavesEntitle.SingleOrDefault(x =>
+                            x.EmployeeId == leave.EmployeeId && x.GlFiscalYearId == allocation.Key);
+                        if (entitlement == null)
+                            return Json(new { success = false, message = "An annual leave entitlement is missing. The request was left unchanged." });
+
+                        entitlement.Balance += allocation.Sum(x => x.Amount);
+                        entitlement.IsExpired = false;
+                        foreach (var usage in allocation) usage.IsActive = false;
+                    }
+                }
+
+                var draft = new LeaveRequest
+                {
+                    EmployeeId = leave.EmployeeId,
+                    EmployeeCode = leave.EmployeeCode,
+                    RequesterId = requesterId,
+                    IsForOther = requesterId != leave.EmployeeId,
+                    BranchId = leave.BranchId,
+                    BusinessUnitId = leave.BusinessUnitId,
+                    LookupId = leave.LookupId,
+                    GlFiscalYearId = leave.GlFiscalYearId,
+                    Type = leave.Type,
+                    Day = leave.Day,
+                    MorningOrAfternoon = leave.MorningOrAfternoon,
+                    Hours = leave.Hours,
+                    From = leave.From,
+                    To = leave.To,
+                    FromAmharic = leave.FromAmharic,
+                    ToAmharic = leave.ToAmharic,
+                    FromTime = leave.FromTime,
+                    ToTime = leave.ToTime,
+                    LeaveDays = leave.LeaveDays,
+                    LeaveBalance = leave.LeaveBalance,
+                    ExactDeserveLeaveDays = leave.ExactDeserveLeaveDays,
+                    LeaveActionTypes = leave.LeaveActionTypes,
+                    Reason = leave.Reason,
+                    Remark = leave.Remark,
+                    RequestDate = now,
+                    DateCreated = now,
+                    CreatedBy = requester
+                };
+                db.LeaveRequest.Add(draft);
+
                 db.Leaves.RemoveRange(taken);
                 leave.IsVoid = true;
                 leave.VoidBy = User.Identity.Name;
@@ -92,11 +150,12 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                     ApproverId = UserInformationHelper.GetEmployeeId(User.Identity.Name),
                     Remark = returnMessage
                 });
+                db.SaveChanges();
                 db.Notifications.Add(new ExceedERP.Core.Domain.Common.Notification
                 {
                     SentTo = requester,
                     Title = "Leave request returned",
-                    Details = $"Leave request #{id}. {returnMessage}",
+                    Details = $"Leave request #{id}. {returnMessage} Draft #{draft.LeaveRequestId}.",
                     DetailsUrl = Url.Action("Index", "LeaveRequestPersonal", new { area = "HRM" }),
                     Date = now
                 });
@@ -262,7 +321,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 myBranches.Contains(lr.BranchId) &&
                 (lr.IsDepartmentOnlineApproved || (ceoIds.Contains(lr.EmployeeId) && lr.IsSendForApproval) ||
                  (lr.Type != LeaveType.ANNUAL && lr.IsOnlineApproved) ||
-                 (lr.IsVoid && lr.Type != LeaveType.ANNUAL && lr.Status == "Voided")));
+                 (lr.IsVoid && lr.Status == "Voided")));
 
             // if company uses PM approval,
             // only show PM approved requests for final HR approval
@@ -271,7 +330,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 leaveRequests = leaveRequests.Where(lr =>
                     lr.IsProjectManagerApproved == true || ceoIds.Contains(lr.EmployeeId) ||
                     (lr.Type != LeaveType.ANNUAL && lr.IsOnlineApproved) ||
-                    (lr.IsVoid && lr.Type != LeaveType.ANNUAL && lr.Status == "Voided"));
+                    (lr.IsVoid && lr.Status == "Voided"));
             }
             var hrManagerSetting = db.CompanyApprovalSettings.FirstOrDefault(x => x.IsEnabled &&x.Module==Core.Domain.HRM.Company.ApprovalModule.Leave&& x.Role == Core.Domain.HRM.Company.ApprovalRole.HRManager);
 
@@ -281,7 +340,7 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
                 leaveRequests = leaveRequests.Where(lr =>
                     lr.IsHRManagerApproved == true || ceoIds.Contains(lr.EmployeeId) ||
                     (lr.Type != LeaveType.ANNUAL && lr.IsOnlineApproved) ||
-                    (lr.IsVoid && lr.Type != LeaveType.ANNUAL && lr.Status == "Voided"));
+                    (lr.IsVoid && lr.Status == "Voided"));
             }
 
             // targeted correlated subquery instead of grouping the whole RequestesStatus table (was very slow on first load)

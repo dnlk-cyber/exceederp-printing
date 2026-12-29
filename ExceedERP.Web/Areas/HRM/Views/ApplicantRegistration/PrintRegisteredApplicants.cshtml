@@ -1,0 +1,55 @@
+@model IList<string>
+@using ExceedERP.Core.Localization
+@{
+    Layout = null;
+    var logo = ViewData["Logo"] as string;
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Registered Applicants</title>
+    <style>
+        body { font: 12pt Arial, sans-serif; margin: 24px; color: #111; }
+        .header { border: 1px solid #555; padding: 14px; text-align: center; }
+        .logo { max-width: 120px; max-height: 75px; }
+        h1 { font-size: 19pt; margin: 10px 0 0; }
+        .company { font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #777; padding: 7px; text-align: left; }
+        th:first-child { width: 48px; }
+        @@media print {
+            button { display: none; }
+            thead { display: table-header-group; }
+            tr { break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+    <button type="button" onclick="window.print()">Print</button>
+    <header class="header">
+        @if (!string.IsNullOrEmpty(logo))
+        {
+            <img class="logo" src="@logo" alt="Company logo" />
+        }
+        <div class="company">@ViewData["CompanyAmharicName"]</div>
+        <div class="company">@ViewData["CompanyName"]</div>
+        <h1>Registered Applicants</h1>
+    </header>
+    <p><strong>@Resources.VacancyCode</strong> @ViewData["VacancyCode"]</p>
+    <p><strong>@Resources.JobTitle</strong> @ViewData["JobTitle"]</p>
+    <table>
+        <thead><tr><th scope="col">No.</th><th scope="col">@Resources.ApplicantName</th></tr></thead>
+        <tbody>
+            @for (var i = 0; i < Model.Count; i++)
+            {
+                <tr><td>@(i + 1)</td><td>@Model[i]</td></tr>
+            }
+            @if (Model.Count == 0)
+            {
+                <tr><td colspan="2">No applicants are registered for this vacancy.</td></tr>
+            }
+        </tbody>
+    </table>
+</body>
+</html>

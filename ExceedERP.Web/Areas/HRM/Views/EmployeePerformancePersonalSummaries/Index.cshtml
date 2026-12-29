@@ -1,4 +1,4 @@
-﻿
+
 @using System.Collections
 @using ExceedERP.Core.Domain.HRM.PerformanceManagment
 @using ExceedERP.Core.Localization
@@ -7,7 +7,8 @@
 }
 <div class="epps-page-header">
     <i class="fa fa-bar-chart"></i>
-    <legend>@Resources.NavigatorPerformance_EmployeePerformance</legend>
+    @Html.AntiForgeryToken()
+<legend>@Resources.NavigatorPerformance_EmployeePerformance</legend>
 </div>
 <div class="epps-grid-wrapper">
 @(Html.Kendo().Grid<EmployeePerformance>()
@@ -36,20 +37,13 @@
                     "checked='checked'" +
                     "# } #" +
                     "/>").Title("Is Accepted").Width(120);
-                columns.Bound(c => c.IsRejectedByEmployee).ClientTemplate(
-                    "<input type='checkbox' disabled = 'true' value='#=IsRejectedByEmployee#' " +
-                    "#if(IsRejectedByEmployee) { #" +
-                    "checked='checked'" +
-                    "# } #" +
-                    "/>").Title("Is Rejected").Width(120);
-                columns.Bound(c => c.EmployeeRemark).Width(160);
+                columns.Bound(c => c.EmployeeRemark).Title("Employee Comment").Width(160);
                 columns.Bound(c => c.Remark).Width(140);
 
 
                 columns.Command(command =>
                 {
                     command.Custom("cmd-approve-request").IconClass("fa fa-check ").Text("Accept").Click("evaluationAcceptByEmployee").HtmlAttributes(new { @class = "btn btn-success" });
-                    command.Custom("cmd-reject-request").Text(Resources.Enum_RequestStatus_REJECT).IconClass("fa fa-close").Click("RejectionReasons").HtmlAttributes(new { @class = "btn btn-danger" });
 
 
                 }).Width(100);
@@ -277,34 +271,7 @@
             }).ToClientTemplate())
 </script>
 
-@*@(Html.Kendo().Window()
-                      .Name("window")
-                      .Title("Rejection Reason")
-                      .Width(400)
-                      .Height(200)
-                      .Visible(false)
-                      .Modal(true)
-                      .Draggable(true)
-                      .Content(@<text>
-                <form action="@Url.Action("RejectionReason_Create", "EmployeePerformancePersonalSummaries", new { area = "HRM" })" method="post" , new { enctype="multipart/form-data" }>
-                    <input type="hidden" name="employeeId" id="employeeId">
-                    <input type="hidden" name="yearId" id="yearId">
-                    <input type="hidden" name="periodId" id="periodId">
-                    <div class="row">
-                        <div class="col-md-3">
-                            @Html.Label("Reason:")
-                            @Html.TextArea("EmployeeRemark", "", new { type = "text" })
-                        </div>
-                    </div>
-                    
 
-                    <button type="submit" onclick="getAEmployeePerformanceIds()" class="btn btn-info" value="Resources.ActionButton_submit"><i class="glyphicon glyphicon-ok" aria-hidden="true"></i>Submit</button>
-                </form>
-            </text>)
-                                  .Modal(true)
-                                  .Title("Reason For Rejection")
-
-)*@
 
 <script>
 
@@ -402,7 +369,6 @@
             var model = grid.dataItem(this);
             if (model.IsAcceptedByEmployee || model.IsRejectedByEmployee) {
                 $(this).find(".k-grid-cmd-approve-request").hide();
-                $(this).find(".k-grid-cmd-reject-request").hide();
             }
 
         });
@@ -415,107 +381,24 @@
 
 <script>
     function evaluationAcceptByEmployee(e) {
-        var grid = this,
-            dataItem = grid.dataItem(e.currentTarget.closest("tr"));
-        var year = dataItem.GlFiscalYearId;
-        var period = dataItem.GlPeriodId;
-        var employee = dataItem.EmployeeId;
-        var employeePerformanceId = dataItem.EmployeePerformanceId;
-        var AcceptedReason = prompt("Please provide a reason for Acceptance:");
+        e.preventDefault();
+        var grid = this;
+        var button = $(e.currentTarget);
+        var evaluation = grid.dataItem(button.closest("tr"));
+        if (!evaluation || button.data("saving")) return;
 
-        $('#loading-image').show(); {
-            var conf = confirm("Are you sure you want to approve this quarter performance evaluation");
-            if (conf === true) {
-                $('#loading-image').show();
+        var comment = window.prompt("Enter a comment to include with your acceptance (optional).");
+        if (comment === null || !window.confirm("Accept this performance result?")) return;
 
-                $.ajax({
-                    url: '@Url.Action("AcceptedEvaluation", "EmployeePerformancePersonalSummaries")',
-                    //contentType: "application/json; charset=utf-8",
-                    //data: { year: year, period: period, employee: employee, reason: AcceptedReason},
-                    data: { employeePerformanceId: employeePerformanceId, reason: AcceptedReason},
-                    type: 'POST',
-                    cache: false,
-                    success: function (result) {
-                        r = result;
-                        $('#loading-image').hide();
-                        if (r === "true") {
-                            alert("Successfully Approved");
-                            grid.dataSource.read();
-                        }
-                        else {
-                            alert("not Approved");
-                            grid.dataSource.read();
-                        }
-
-                    },
-                    error: function (xhr, status, error) {
-                        $('#loading-image').hide();
-                        alert("An error occurred: " + error);
-                    }
-
-                });
-            }
-
-        }
-
-    }
-
-    //function RejectionReasons(e) {
-
-    //    var grid = this,
-    //        dataItem = grid.dataItem(e.currentTarget.closest("tr"));
-    //    var grid = this,
-    //        dataItem = grid.dataItem(e.currentTarget.closest("tr"));
-    //    var yearId = dataItem.GlFiscalYearId;
-    //    var periodId = dataItem.GlPeriodId;
-    //    var employeeId = dataItem.EmployeeId;
-    //    agendaIdForReject = dataItem.EmployeeId;
-    //    $("#window").data("kendoWindow").center().open();
-    //}
-    //function getAEmployeePerformanceIds(e) {
-
-
-    //    var employeeId = $("#employeeId").val(employeeId);
-    //    AgendaRejection(agendaId);
-    //    agendaId.trigger("change");
-    //    var uid = $(".k-edit-form-container").closest("[data-role=window]").data("uid");
-    //    model = $("#window").data("kendoWindow").dataSource.getByUid(uid);
-    //    model.set("JobOrderId", id);
-    //}
-    //rejection re
-    function RejectionReasons(e) {
-        var grid = this,
-            dataItem = grid.dataItem(e.currentTarget.closest("tr"));
-
-        var yearId = dataItem.GlFiscalYearId;
-        var periodId = dataItem.GlPeriodId;
-        var employeeId = dataItem.EmployeeId;
-        var employeePerformanceId = dataItem.EmployeePerformanceId;
-
-        // Prompt the user for rejection reason
-        var rejectionReason = prompt("Please provide a reason for rejection:");
-
-        if (rejectionReason !== null) {
-            // Perform further actions with rejectionReason, e.g., send it to the server
-            $.ajax({
-                url: '@Url.Action("RejectionReason_Create", "EmployeePerformancePersonalSummaries")',
-                method: 'POST',
-                //data: { yearId: yearId, periodId: periodId, employeeId: employeeId, reason: rejectionReason },
-                data: { employeePerformanceId: employeePerformanceId, reason: rejectionReason },
-                success: function (response) {
-                    // Handle success
-                    alert("Employee rejected with reason: " + rejectionReason);
-                },
-                error: function (error) {
-                    // Handle error
-                    alert("Error occurred during rejection.");
-                }
-            });
-        }
-        else {
-            // User canceled the rejection
-            alert("Rejection canceled by the user.");
-        }
+        button.data("saving", true);
+        $.post('@Url.Action("AcceptedEvaluation", "EmployeePerformancePersonalSummaries")',
+            $.extend({ employeePerformanceId: evaluation.EmployeePerformanceId, comment: comment }, sendForgery()))
+            .done(function (result) {
+                window.alert(result.Message);
+                if (result.Success) grid.dataSource.read();
+            })
+            .fail(function () { window.alert("Could not accept the performance result."); })
+            .always(function () { button.data("saving", false); });
     }
 </script>
 

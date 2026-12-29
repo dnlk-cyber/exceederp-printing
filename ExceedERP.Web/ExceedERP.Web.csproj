@@ -8485,6 +8485,7 @@
     <Content Include="Areas\HRM\Views\ApplicantRegistration\EditorTemplates\Media.cshtml" />
     <Content Include="Areas\HRM\Views\ApplicantRegistration\EditorTemplates\Vacancy.cshtml" />
     <Content Include="Areas\HRM\Views\ApplicantRegistration\Index.cshtml" />
+    <Content Include="Areas\HRM\Views\ApplicantRegistration\PrintRegisteredApplicants.cshtml" />
     <Content Include="Areas\HRM\Views\ApplicantScreeningResult\Index.cshtml" />
     <Content Include="Areas\HRM\Views\ApplicantScreeningResult\Print.cshtml" />
     <Content Include="Areas\HRM\Views\ApplicantTraining\Index.cshtml" />

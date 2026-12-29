@@ -138,8 +138,6 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                     screening.ApplicantDetailId,
                     screening.Sex,
                     screening.Address,
-                    screening.Status,
-                    screening.Remark,
                     screening.IsProfileGenerated,
                     screening.GeneratedEmployeeId,
                     GeneratedEmployeeCode = GetGeneratedEmployeeCode(screening),
@@ -435,180 +433,74 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
         }
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public JsonResult ScreenAndGenerateApplicants(int vacancyId)
+        public JsonResult GenerateApplicants(int vacancyId)
         {
             try
             {
-                var screening = db.ScreeningSettings.FirstOrDefault(x => x.VacancyId == vacancyId);
-                if (screening == null)
-                    return Json(new { status = "Fail", message = "Can't find screening setting" }, JsonRequestBehavior.AllowGet);
-
-                var vacancy = db.VaccancyPlans.Find(screening.VacancyId);
+                var vacancy = db.VaccancyPlans.Find(vacancyId);
                 if (vacancy == null || vacancy.RecruSource != RecruitmentSource.EXTERNAL)
                     return Json(new { status = "Fail", message = "Select an external vacancy." });
 
-                var eduLevelIds = db.ScreeningEducationLevels
-                    .Where(x => x.ScreeingSettingId == screening.ScreeningSettingId)
-                    .Select(x => x.EducationLevelId)
-                    .ToList();
-
-                var eduFieldIds = db.ScreeningEducationFields
-                    .Where(x => x.ScreeingSettingId == screening.ScreeningSettingId)
-                    .Select(x => x.EducationFieldId)
-                    .ToList();
-
-                var expJobTitleIds = db.ScreeningExperienceJobtitles
-                    .Where(x => x.ScreeingSettingId == screening.ScreeningSettingId)
-                    .Select(x => x.ExperienceJobTitleId)
-                    .ToList();
-
                 using (var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable))
                 {
-                    var applicantReg = db.ApplicantRegistration.FirstOrDefault(x => x.VacancyId == screening.VacancyId);
-                    if (applicantReg == null)
-                        return Json(new { status = "Fail", message = "No such applicant registration" }, JsonRequestBehavior.AllowGet);
-
-                    // 1. Get ALL registered applicants without filtering out any up front
+                    var registrations = db.ApplicantRegistration.Where(x => x.VacancyId == vacancyId)
+                        .Select(x => x.ApplicantRegistrationId);
                     var applicants = db.ApplicantDetails
-                        .Where(x => x.ApplicantRegistrationId == applicantReg.ApplicantRegistrationId)
+                        .Where(x => registrations.Contains(x.ApplicantRegistrationId))
                         .ToList();
 
-                    if (!applicants.Any())
-                        return Json(new { status = "Fail", message = "No applicants found for this vacancy" }, JsonRequestBehavior.AllowGet);
-
-                    var vacancyLanguages = db.VacancyLanguages
-                        .Where(x => x.VacancyId == vacancyId && x.IsRequired)
-                        .Select(x => x.LanguageName.Trim().ToLower())
-                        .ToList();
+                    if (applicants.Count == 0)
+                        return Json(new { status = "Fail", message = "No applicants are registered for this vacancy." });
 
                     var examSettings = ApplicantExamResultController.GetExternalExamSettings(db);
                     if (examSettings.Count == 0)
                         return Json(new { status = "Fail", message = "Configure at least one external exam type before generating results." });
 
-                    var screenResult = db.ApplicantScreenResults.FirstOrDefault(x => x.VacancyId == screening.VacancyId);
-                    if (screenResult == null)
+                    var result = db.ApplicantScreenResults.FirstOrDefault(x => x.VacancyId == vacancyId);
+                    if (result == null)
                     {
-                        screenResult = new ApplicantScreenResult { VacancyId = screening.VacancyId };
-                        db.ApplicantScreenResults.Add(screenResult);
+                        result = new ApplicantScreenResult { VacancyId = vacancyId };
+                        db.ApplicantScreenResults.Add(result);
                         db.SaveChanges();
                     }
 
-                    // 2. Evaluate all applicants
-                    foreach (var app in applicants)
+                    var rows = db.ApplicantScreenings.Where(x => x.ApplicantScreenResultId == result.ApplicantScreenResultId)
+                        .ToList().ToLookup(x => x.ApplicantDetailId);
+
+                    foreach (var applicant in applicants)
                     {
-                        bool isPassed = true;
-                        var failReasons = new List<string>();
-
-                        // Criterion A: Gender Check
-                        if (vacancy.Gender == GenderForVacancyGender.MALE || vacancy.Gender == GenderForVacancyGender.FEMALE)
+                        var row = rows[applicant.ApplicantDetailId].FirstOrDefault();
+                        if (row == null)
                         {
-                            if (app.Sex.ToString() != vacancy.Gender.ToString())
+                            row = new ApplicantScreening
                             {
-                                isPassed = false;
-                                failReasons.Add($"Gender mismatch (Required: {vacancy.Gender})");
-                            }
-                        }
-
-                        // Criterion B: Language Check
-                        if (vacancyLanguages.Any())
-                        {
-                            string appLang = app.Language != Languages.Not_Required ? app.Language.ToString().Trim().ToLower() : "";
-                            if (!vacancyLanguages.Contains(appLang))
-                            {
-                                isPassed = false;
-                                failReasons.Add("Does not meet language requirements");
-                            }
-                        }
-
-                        // Criterion C: Education Check
-                        var appEducation = db.ApplicantEducation.FirstOrDefault(x =>
-                            x.ApplicantDetailId == app.ApplicantDetailId &&
-                            eduLevelIds.Contains(x.EducationLevelSettingId) &&
-                            eduFieldIds.Contains(x.EducationFieldSettingId));
-
-                        if (appEducation == null)
-                        {
-                            isPassed = false;
-                            failReasons.Add("Education level or field criteria not met");
-                        }
-
-                        // Criterion D: Experience Check
-                        var applicantExps = db.ApplicantExperience
-                            .Where(x => x.ApplicantDetailId == app.ApplicantDetailId && expJobTitleIds.Contains(x.JobTitleId))
-                            .ToList();
-
-                        double totalDays = applicantExps
-                            .Where(e => e.From.HasValue && e.To.HasValue)
-                            .Sum(e => (e.To.Value - e.From.Value).TotalDays);
-
-                        double expYears = Math.Round(totalDays / 365.0, 2);
-
-                        if (expYears < vacancy.TotalYearOfExperience)
-                        {
-                            isPassed = false;
-                            failReasons.Add($"Experience insufficient ({expYears} yrs vs {vacancy.TotalYearOfExperience} yrs required)");
-                        }
-
-                        // Criterion E: Organization Type Check
-                        if (screening.OrganizationType != OrganizationType.All)
-                        {
-                            bool hasMatchingOrgType = db.ApplicantExperience
-                                .Any(x => x.ApplicantDetailId == app.ApplicantDetailId && x.OrganizationType == screening.OrganizationType);
-
-                            if (!hasMatchingOrgType)
-                            {
-                                isPassed = false;
-                                failReasons.Add($"Experience with Organization Type {screening.OrganizationType} missing");
-                            }
-                        }
-
-                        // 3. Save or Update ApplicantScreening record for EVERY applicant
-                        var screeningRecord = db.ApplicantScreenings.FirstOrDefault(x => x.ApplicantDetailId == app.ApplicantDetailId && x.ApplicantScreenResultId == screenResult.ApplicantScreenResultId)
-                            ?? new ApplicantScreening
-                            {
-                                ApplicantScreenResultId = screenResult.ApplicantScreenResultId,
-                                ApplicantDetailId = app.ApplicantDetailId,
-                                ApplicantName = app.ApplicantName,
-                                Address = app.Address,
-                                Sex = app.Sex,
-                                Age = app?.Age ?? 0
+                                ApplicantScreenResultId = result.ApplicantScreenResultId,
+                                ApplicantDetailId = applicant.ApplicantDetailId,
+                                ApplicantName = applicant.ApplicantName,
+                                Address = applicant.Address,
+                                Sex = applicant.Sex,
+                                Age = applicant.Age
                             };
+                            db.ApplicantScreenings.Add(row);
+                            db.SaveChanges();
+                        }
 
-                        // Set screening outcome values
-                        screeningRecord.IsPassed = isPassed;
-                        screeningRecord.Status = isPassed ? "Pass" : "Fail";
-                        screeningRecord.Remark = isPassed ? $"Passed (Exp: {expYears} yrs)" : string.Join("; ", failReasons);
-                        screeningRecord.Experience = Convert.ToDecimal(expYears); // If field exists on your model
-
-                        if (screeningRecord.ApplicantScreeningId == 0)
-                            db.ApplicantScreenings.Add(screeningRecord);
-                        else
-                            db.Entry(screeningRecord).State = EntityState.Modified;
-
-                        db.SaveChanges();
-
-                        ApplicantExamResultController.AddMissingExamRows(db, screeningRecord.ApplicantScreeningId, examSettings);
+                        ApplicantExamResultController.AddMissingExamRows(db, row.ApplicantScreeningId, examSettings);
                         db.SaveChanges();
                     }
+
                     transaction.Commit();
                 }
 
-                return Json(new
-                {
-                    status = "OK",
-                    message = "Applicants screened and results generated successfully."
-                }, JsonRequestBehavior.AllowGet);
+                return Json(new { status = "OK", message = "Applicant exam result rows generated successfully." });
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Trace.TraceError("Could not generate external screening results for vacancy {0}: {1}", vacancyId, ex);
-                return Json(new
-                {
-                    status = "Fail",
-                    message = "Could not generate screening results. Try again."
-                }, JsonRequestBehavior.AllowGet);
+                System.Diagnostics.Trace.TraceError("Could not generate external applicant results for vacancy {0}: {1}", vacancyId, ex);
+                return Json(new { status = "Fail", message = "Could not generate applicant results. Check the exam setup and try again." });
             }
         }
+
         private string GetGeneratedEmployeeCode(ApplicantScreening screening)
         {
             if (!screening.GeneratedEmployeeId.HasValue)
@@ -647,18 +539,6 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
                 }
 
                 var vacancyId = GetVacancyId(applicantScreening.ApplicantScreenResultId);
-                if (string.Equals(applicantScreening.Status, "Fail", StringComparison.OrdinalIgnoreCase))
-                {
-                    var reason = applicantScreening.Remark;
-                    return Json(new
-                    {
-                        Status = "FAIL",
-                        Message = string.IsNullOrWhiteSpace(reason)
-                            ? "The applicant did not meet the vacancy screening requirements."
-                            : "The applicant did not meet the vacancy screening requirements. " + reason
-                    });
-                }
-
                 var examResult = PassOrFail(db, applicantScreeningId, vacancyId, GetTotalResult(applicantScreeningId));
                 if (examResult != "Pass")
                     return Json(new { Status = "FAIL", Message = "Profile creation requires a passing exam result. Current result: " + examResult });

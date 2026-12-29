@@ -3,17 +3,13 @@ using System.Collections.Generic;
 
 using System.Data.Entity;
 using System.Linq;
-using System.Net;
-using System.Web;
 using System.Web.Mvc;
 using ExceedERP.Core.Domain;
 using ExceedERP.Core.Domain.Common;
 using Kendo.Mvc.Extensions;
 using Kendo.Mvc.UI;
-using ExceedERP.Core.Domain.HRM;
 using ExceedERP.Core.Domain.HRM.TrainingEducation;
 using ExceedERP.DataAccess.Context;
-using ExceedERP.Web.Areas.HRM.Controllers.Profile;
 using ExceedERP.Web.Controllers;
 using ExceedERP.Helpers.Common;
 using ExceedERP.Web.Helpers;
@@ -50,12 +46,47 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.TrainingAndEducation
                 where ids.Contains(record.EmployeeId) && level.LookupType == LookUpTypes.EDUCATION_LEVEL
                 select new { record.EmployeeId, record.EduLevel, record.IsHighLevel, record.To, record.EmpEduId };
 
-            return education.ToList()
+            var levels = education.ToList()
                 .GroupBy(x => x.EmployeeId)
                 .ToDictionary(x => x.Key, x => x.OrderByDescending(e => e.IsHighLevel)
                     .ThenByDescending(e => e.To)
                     .ThenByDescending(e => e.EmpEduId)
                     .First().EduLevel);
+
+            var missingIds = ids.Except(levels.Keys).ToList();
+            if (missingIds.Count == 0) return levels;
+
+            // Some older profiles have an education label only in the legacy employee record.
+            var legacyEducation =
+                (from employee in context.Person_Employee.AsNoTracking()
+                 join legacy in context.LegacyEmployees.AsNoTracking()
+                     on employee.EmployeeCode equals legacy.EmployeeCode
+                 where missingIds.Contains(employee.EmployeeId)
+                     && employee.EmployeeCode != null && employee.EmployeeCode != ""
+                     && legacy.Education != null
+                 select new { employee.EmployeeId, legacy.Education }).ToList();
+
+            if (legacyEducation.Count == 0) return levels;
+
+            var lookupLabels = context.Lookups.AsNoTracking()
+                .Where(x => x.LookupType == LookUpTypes.EDUCATION_LEVEL)
+                .Select(x => new { x.LookupId, x.Description, x.DescriptionEng }).ToList()
+                .SelectMany(x => new[] { x.Description, x.DescriptionEng }
+                    .Where(label => !string.IsNullOrWhiteSpace(label))
+                    .Select(label => new { Label = label.Trim(), x.LookupId }))
+                .ToLookup(x => x.Label, x => x.LookupId, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var employee in legacyEducation.GroupBy(x => x.EmployeeId))
+            {
+                var labels = employee.Select(x => x.Education.Trim())
+                    .Where(label => label.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (labels.Count != 1) continue;
+
+                var matches = lookupLabels[labels[0]].Distinct().ToList();
+                if (matches.Count == 1) levels.Add(employee.Key, matches[0]);
+            }
+
+            return levels;
         }
 
         private int? GetTraineeEducationLevel(int employeeId)

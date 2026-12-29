@@ -1,4 +1,4 @@
-﻿using ExceedERP.Core.Domain;
+using ExceedERP.Core.Domain;
 using ExceedERP.Core.Domain.Common;
 using ExceedERP.Core.Domain.HRM.RecruitmentManagment;
 using ExceedERP.DataAccess.Context;
@@ -46,6 +46,54 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Recruitment
         {
             PopulateViewData();
             return View();
+        }
+
+        [HttpGet]
+        public ActionResult PrintRegisteredApplicants(int id)
+        {
+            var registration = db.ApplicantRegistration.Find(id);
+            if (registration == null) return HttpNotFound();
+
+            var vacancy = db.VaccancyPlans.Find(registration.VacancyId);
+            if (vacancy == null) return HttpNotFound();
+
+            var registrationIds = db.ApplicantRegistration.Where(x => x.VacancyId == vacancy.VacancyId)
+                .Select(x => x.ApplicantRegistrationId);
+            var names = db.ApplicantDetails.Where(x => registrationIds.Contains(x.ApplicantRegistrationId))
+                .OrderBy(x => x.ApplicantName).ThenBy(x => x.ApplicantDetailId)
+                .Select(x => x.ApplicantName).ToList();
+
+            var company = db.Companies.Where(x => x.Category == "0").OrderBy(x => x.MainCompanyId)
+                .Select(x => new { x.MainCompanyId, x.TradeName, x.AmharicName }).FirstOrDefault();
+            if (company != null)
+            {
+                ViewData["CompanyName"] = company.TradeName;
+                ViewData["CompanyAmharicName"] = company.AmharicName;
+                var reference = company.MainCompanyId.ToString();
+                var logo = db.Attachments.Where(x => x.Reference == reference && x.ReferenceType == AttachmentType.LOGO)
+                    .Select(x => x.BinaryFile).FirstOrDefault();
+                if (logo != null && logo.Length > 0)
+                {
+                    try
+                    {
+                        using (var input = new MemoryStream(logo))
+                        using (var image = System.Drawing.Image.FromStream(input))
+                        using (var png = new MemoryStream())
+                        {
+                            image.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+                            ViewData["Logo"] = "data:image/png;base64," + Convert.ToBase64String(png.ToArray());
+                        }
+                    }
+                    catch (ArgumentException)
+                    {
+                        System.Diagnostics.Trace.TraceWarning("Invalid logo for company {0}.", company.MainCompanyId);
+                    }
+                }
+            }
+
+            ViewData["VacancyCode"] = vacancy.VaccancyCode;
+            ViewData["JobTitle"] = registration.JobtitleName;
+            return View(names);
         }
 
         //[HttpGet]

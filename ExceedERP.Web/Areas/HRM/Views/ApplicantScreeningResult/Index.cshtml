@@ -51,8 +51,8 @@
                     @(Html.Kendo().Button()
                        .Name("btnScreen")
                                    .HtmlAttributes(new { type = "button", @class = "k-primary" })
-                                      .Events(e => e.Click("Screen"))
-                                                       .Content(Resources.Screen_and_Genderate_Applicants))
+                                      .Events(e => e.Click("generateApplicantResults"))
+                                                       .Content("Generate Applicant Results"))
 
 
                     <label class="category-label" for="Folder">@Resources.Filter_Applicant </label>
@@ -140,17 +140,15 @@
                    .Columns(columns =>
                    {
                        columns.Bound(c => c.ApplicantName).Width(120);
+                       columns.Command(command =>
+                       {
+                           command.Custom("pass").Text("Create Profile").Click("Pass").IconClass("k-icon k-i-check").HtmlAttributes(new { @class = "btn btn-primary ", title = "Generate profile for this applicant ", });
+                       }).Title("Profile").Width(200);
                        columns.Bound(c => c.Sex).Width(120);
                        columns.Bound(c => c.Age).Width(120);
                        columns.Bound(c => c.Address).Width(150);
                        columns.Bound(c => c.TotalResult).Width(150);
                        columns.Bound(c => c.PassOrFail).Title("Exam Result").Width(150);
-                       columns.Bound(c => c.Status).Title("Vacancy Screening").Filterable(false).Sortable(false).Width(150);
-
-                       columns.Command(command =>
-                       {
-                           command.Custom("pass").Text("Create Profile").Click("Pass").IconClass("k-icon k-i-check").HtmlAttributes(new { @class = "btn btn-primary ", title = "Generate profile for this applicant ", });
-                       });
                    })
                      .ToolBar(toolbar =>
                      {
@@ -377,13 +375,13 @@
 </script>
 
 <script>
-    function Screen() {
+    function generateApplicantResults() {
 
         var vacancyIds = $("#VacancyId").data("kendoDropDownList");
         var vacancyId = vacancyIds.value();
         // $("#EvaluationType").val(0);
         $.ajax({
-            url: '@Url.Action("ScreenAndGenerateApplicants", "ApplicantScreeningResult")',
+            url: '@Url.Action("GenerateApplicants", "ApplicantScreeningResult")',
             //contentType: "application/json; charset=utf-8",
             data: $.extend({ vacancyId: vacancyId }, sendForgery()),
             type: 'POST',
@@ -395,7 +393,7 @@
                 }
             },
             error: function () {
-                alert("Could not generate screening results. Try again.");
+                alert("Could not generate applicant results. Try again.");
             }
 
         });
@@ -539,9 +537,7 @@
         } else {
             button.text("Create Profile");
         }
-        var screeningFailed = String(applicant.Status || "").toLowerCase() === "fail";
-        if (screeningFailed && !applicant.IsProfileGenerated) button.attr("title", applicant.Remark || "Vacancy screening requirements were not met.");
-        row.css("background-color", passed && !screeningFailed ? "lightGreen" : screeningFailed || applicant.PassOrFail === "Fail" ? "gray" : "");
+        row.css("background-color", passed ? "lightGreen" : applicant.PassOrFail === "Fail" ? "gray" : "");
     }
 
     function DetailDataBound() {

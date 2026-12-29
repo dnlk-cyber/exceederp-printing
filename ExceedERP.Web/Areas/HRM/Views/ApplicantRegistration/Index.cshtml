@@ -1,4 +1,4 @@
-﻿@using System.Collections
+@using System.Collections
 @using ExceedERP.Core.Domain.Common.HRM
 @using ExceedERP.Core.Domain.HRM.RecruitmentManagment
 @using ExceedERP.Core.Localization
@@ -23,12 +23,12 @@
 
                   columns.Command(command =>
                   {
-                      //command.Custom("").Text("Send For Result").Click("send");
+                      command.Custom("PrintApplicants").Text("Print Registered Applicants").Click("printRegisteredApplicants");
                       command.Edit().UpdateText(Resources.ActionButton_Update).CancelText(Resources.ActionButton_CancelUpdate).Text(Resources.ActionButton_Edit);
 
                       command.Destroy().Text(Resources.ActionButton_Cancel);
 
-                  }).Width(200);
+                  }).Width(355);
               })
               .ToolBar(toolbar =>
               {
@@ -674,3 +674,14 @@
                    </div>
             </div>
 </text>))
+
+<script>
+    function printRegisteredApplicants(e) {
+        e.preventDefault();
+        var registration = this.dataItem($(e.currentTarget).closest("tr"));
+        if (registration) {
+            window.open('@Url.Action("PrintRegisteredApplicants", "ApplicantRegistration")' +
+                "?id=" + encodeURIComponent(registration.ApplicantRegistrationId), "_blank", "noopener");
+        }
+    }
+</script>

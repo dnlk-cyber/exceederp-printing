@@ -10,6 +10,7 @@
           .Name("CourseTrackingGrid")
       .Columns(columns =>
       {
+          columns.Bound(c => c.TrainingPlanId).Title("Training Plan ID").Width(115);
           columns.ForeignKey(c => c.GlFiscalYearId, (IEnumerable)ViewData["PeriodList"], "GlFiscalYearId", "Name").EditorTemplateName("GLFPeriod").Filterable(ftb => ftb.Multi(true).Search(true)).Width(100);
           //columns.ForeignKey(c => c.TrainingPlanId, (IEnumerable)ViewData["plan"], "TrainingPlanId", "NoofTrainee").EditorTemplateName("TrainingPlan").Width(120);
           columns.Bound(x=>x.NoOfTrainee).Width(130);

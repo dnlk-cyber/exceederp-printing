@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
@@ -353,41 +353,28 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.Performance
 
             }), JsonRequestBehavior.AllowGet);
         }
-        //public string AcceptedEvaluation(int year, int period, int employee,string reason)
-        public string AcceptedEvaluation(int employeePerformanceId, string reason)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public JsonResult AcceptedEvaluation(int employeePerformanceId, string comment)
         {
-            var employeePerformance = db.EmployeePerformances.FirstOrDefault(x => x.EmployeePerformanceId == employeePerformanceId &&x.IsApproved);
-            var status = "false";
-            if (employeePerformance !=null )
-            {
-                employeePerformance.IsAcceptedByEmployee = true;
-                employeePerformance.EmployeeRemark = reason;
-                db.Entry(employeePerformance).State = EntityState.Modified;
-                db.SaveChanges();
+            var employeeId = UserInformationHelper.GetEmployeeId(User.Identity.Name);
+            var evaluation = db.EmployeePerformances.FirstOrDefault(x =>
+                x.EmployeePerformanceId == employeePerformanceId && employeeId > 0 &&
+                x.EmployeeId == employeeId && x.IsHRApproved &&
+                !x.IsPeerAndInternalCustomerHiddenToEmployee);
+            if (evaluation == null)
+                return Json(new { Success = false, Message = "This performance result is unavailable for acceptance." });
 
-                status= "true";
-            }
+            if (evaluation.IsAcceptedByEmployee || evaluation.IsRejectedByEmployee)
+                return Json(new { Success = false, Message = "You have already responded to this performance result." });
 
-            return status;
+            evaluation.IsAcceptedByEmployee = true;
+            evaluation.EmployeeRemark = comment?.Trim();
+            db.SaveChanges();
+
+            return Json(new { Success = true, Message = "Performance result accepted." });
         }
-        //public string RejectionReason_Create(int yearId, int periodId, int employeeId,string reason)
-        public string RejectionReason_Create(int employeePerformanceId, string reason)
-        {
-            var employeePerformance = db.EmployeePerformances.FirstOrDefault(x => x.EmployeePerformanceId == employeePerformanceId&&x.IsApproved);
-            var status = "false";
-            if(employeePerformance !=null)
-            {
-                employeePerformance.IsRejectedByEmployee = true;
-                employeePerformance.EmployeeRemark = reason;
 
-                db.Entry(employeePerformance).State = EntityState.Modified;
-                db.SaveChanges();
-
-                status= "true";
-            }
-
-            return status;
-        }
         public int GenerateEmployeeForPerofmanceEvaluation(int empId, int fiscalYearId, int periodId, int evaluationCriteriaId)
         {
             var empPerformance = db.EmployeePerformances.FirstOrDefault(x => x.EmployeeId == empId && x.GlFiscalYearId == fiscalYearId && x.GlPeriodId == periodId && x.EvaluationCriteriaTypeId == evaluationCriteriaId);

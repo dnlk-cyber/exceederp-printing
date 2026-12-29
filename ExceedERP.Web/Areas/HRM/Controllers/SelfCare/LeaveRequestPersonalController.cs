@@ -288,8 +288,8 @@ namespace ExceedERP.Web.Areas.HRM.Controllers.SelfCare
             // join LeaveRequest with the latest RequestStatus for each Leave
             var query = from lr in db.LeaveRequest
                         where ((employeeIds.Contains(lr.EmployeeId)&&lr.IsForOther)||lr.EmployeeId== employeeId
-                            || (lr.IsVoid && lr.Type != LeaveType.ANNUAL &&
-                                (lr.RequesterId == employeeId || (!lr.RequesterId.HasValue && lr.CreatedBy == requesterUserName))))
+                            || (employeeId > 0 && lr.RequesterId == employeeId)
+                            || (lr.IsVoid && !lr.RequesterId.HasValue && lr.CreatedBy == requesterUserName))
                         join rsGroup in
                             (
                                 from r in db.RequestesStatus
